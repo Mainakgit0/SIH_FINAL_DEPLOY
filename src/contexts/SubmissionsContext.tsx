@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { submissionService, readingService, siteService } from '@/lib/database';
+import { publicSubmissionService, readingService, siteService } from '@/lib/database';
 import { activityLogger } from '@/lib/activityLogger';
+import { supabase } from '@/lib/supabase';
 
 interface Submission {
   id: string;
@@ -17,6 +18,9 @@ interface Submission {
   hasPhoto: boolean;
   photoUrl?: string;
   notes?: string;
+  latitude?: number;
+  longitude?: number;
+  temperature?: number | null;
 }
 
 interface RecentReading {
@@ -41,22 +45,6 @@ interface SubmissionsContextType {
 }
 
 const SubmissionsContext = createContext<SubmissionsContextType | undefined>(undefined);
-
-// Fallback data for when database is unavailable
-const fallbackSubmissions: Submission[] = [
-  { id: "SUB-001", submitter: "Rajesh Kumar", phone: "+91 98765 43210", siteId: "DEL-001", siteName: "Delhi Railway Bridge", timestamp: "10 min ago", detectedLevel: 207.2, reportedLevel: 207.35, locationMatch: true, status: "pending", hasPhoto: true, photoUrl: "/submissions/monitoring-2.svg" },
-  { id: "SUB-002", submitter: "Priya Sharma", phone: "+91 98765 43211", siteId: "VAR-001", siteName: "Varanasi Ghat", timestamp: "25 min ago", detectedLevel: 65.1, reportedLevel: 65.23, locationMatch: true, status: "pending", hasPhoto: true, photoUrl: "/submissions/monitoring-1.svg" },
-  { id: "SUB-003", submitter: "Amit Patel", phone: "+91 98765 43212", siteId: "GUW-001", siteName: "Guwahati", timestamp: "45 min ago", detectedLevel: 48.5, locationMatch: false, distance: 250, status: "pending", hasPhoto: true, photoUrl: "/submissions/monitoring-3.svg", notes: "GPS location differs from registered site" },
-  { id: "SUB-004", submitter: "Sunita Devi", phone: "+91 98765 43213", siteId: "CUT-001", siteName: "Cuttack Bridge", timestamp: "1 hour ago", detectedLevel: 27.6, reportedLevel: 27.81, locationMatch: true, status: "pending", hasPhoto: true, photoUrl: "/submissions/monitoring-4.svg" },
-  { id: "SUB-005", submitter: "Mohammed Ali", phone: "+91 98765 43214", siteId: "BHR-001", siteName: "Bharuch Dam", timestamp: "1.5 hours ago", detectedLevel: 12.7, reportedLevel: 12.84, locationMatch: true, status: "approved", hasPhoto: true, photoUrl: "/submissions/monitoring-5.svg" },
-  { id: "SUB-006", submitter: "Lakshmi Narayanan", phone: "+91 98765 43215", siteId: "TRC-001", siteName: "Trichy Weir", timestamp: "2 hours ago", detectedLevel: 28.2, locationMatch: true, status: "approved", hasPhoto: true, photoUrl: "/submissions/monitoring-6.svg" },
-];
-
-const fallbackReadings: RecentReading[] = [
-  { id: "R-001", siteId: "DEL-001", siteName: "Delhi Railway Bridge", level: 207.35, status: "critical", timestamp: "2 min ago", source: "sensor" },
-  { id: "R-002", siteId: "VAR-001", siteName: "Varanasi", level: 65.23, status: "warning", timestamp: "3 min ago", source: "sensor" },
-  { id: "R-003", siteId: "GUW-001", siteName: "Guwahati", level: 48.92, status: "normal", timestamp: "5 min ago", source: "sensor" },
-];
 
 // Site name mapping
 const siteNames: Record<string, string> = {
@@ -83,46 +71,50 @@ function formatTimestamp(date: string): string {
 }
 
 export function SubmissionsProvider({ children }: { children: ReactNode }) {
-  const [submissions, setSubmissions] = useState<Submission[]>(fallbackSubmissions);
-  const [recentReadings, setRecentReadings] = useState<RecentReading[]>(fallbackReadings);
+  const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [recentReadings, setRecentReadings] = useState<RecentReading[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [useDatabase, setUseDatabase] = useState(true);
 
   const refreshSubmissions = async () => {
-    if (!useDatabase) return;
-    
     try {
-      const dbSubmissions = await submissionService.getAll();
+      const dbSubmissions = await publicSubmissionService.getAll();
       const sites = await siteService.getAll();
-      const siteMap = new Map(sites.map(s => [s.site_id, s.name]));
+      // Create map with numeric site IDs
+      const siteMapById = new Map(sites.map(s => [s.id, s]));
       
-      const mapped: Submission[] = dbSubmissions.map(sub => ({
-        id: sub.id,
-        submitter: sub.submitter_name,
-        phone: sub.phone,
-        siteId: sub.site_id || '',
-        siteName: siteMap.get(sub.site_id || '') || siteNames[sub.site_id || ''] || 'Unknown',
-        timestamp: formatTimestamp(sub.created_at),
-        detectedLevel: sub.detected_level,
-        reportedLevel: sub.reported_level || undefined,
-        locationMatch: sub.location_match,
-        distance: sub.distance || undefined,
-        status: sub.status,
-        hasPhoto: sub.has_photo,
-        photoUrl: sub.photo_url || undefined,
-        notes: sub.notes || undefined,
-      }));
+      const mapped: Submission[] = dbSubmissions.map(sub => {
+        // Get site info by numeric ID
+        const site = sub.site_id ? siteMapById.get(String(sub.site_id)) : null;
+        
+        return {
+          id: String(sub.id),
+          submitter: sub.submitter_name || 'Anonymous',
+          phone: sub.submitter_phone || '',
+          siteId: sub.site_id ? String(sub.site_id) : '',
+          siteName: site?.name || `Site ${sub.site_id}` || 'Unknown Location',
+          timestamp: formatTimestamp(sub.submitted_at),
+          detectedLevel: sub.water_level,
+          reportedLevel: undefined,
+          locationMatch: true, // Assume match if location_accuracy is good
+          distance: sub.location_accuracy ? Math.round(sub.location_accuracy) : undefined,
+          status: sub.status,
+          hasPhoto: !!sub.photo_url,
+          photoUrl: sub.photo_url || undefined,
+          notes: sub.notes || undefined,
+          latitude: sub.latitude,
+          longitude: sub.longitude,
+          temperature: sub.temperature,
+        };
+      });
       
       setSubmissions(mapped);
     } catch (error) {
-      console.log('Failed to fetch submissions from database, using fallback:', error);
-      setUseDatabase(false);
+      console.log('Failed to fetch public submissions from database:', error);
+      setSubmissions([]);
     }
   };
 
   const refreshReadings = async () => {
-    if (!useDatabase) return;
-    
     try {
       const dbReadings = await readingService.getRecent(10);
       const sites = await siteService.getAll();
@@ -141,8 +133,8 @@ export function SubmissionsProvider({ children }: { children: ReactNode }) {
       
       setRecentReadings(mapped);
     } catch (error) {
-      console.log('Failed to fetch readings from database, using fallback:', error);
-      setUseDatabase(false);
+      console.log('Failed to fetch readings from database:', error);
+      setRecentReadings([]);
     }
   };
 
@@ -153,104 +145,100 @@ export function SubmissionsProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
     };
     loadData();
+
+    // Set up real-time subscription for public_submissions
+    const submissionsChannel = supabase
+      .channel('public_submissions_changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'public_submissions' },
+        () => {
+          console.log('Public submissions changed, refreshing...');
+          refreshSubmissions();
+        }
+      )
+      .subscribe();
+
+    // Set up real-time subscription for readings
+    const readingsChannel = supabase
+      .channel('readings_changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'readings' },
+        () => {
+          console.log('Readings changed, refreshing...');
+          refreshReadings();
+        }
+      )
+      .subscribe();
+
+    // Poll every 30 seconds as backup
+    const interval = setInterval(() => {
+      refreshSubmissions();
+      refreshReadings();
+    }, 30000);
+
+    return () => {
+      supabase.removeChannel(submissionsChannel);
+      supabase.removeChannel(readingsChannel);
+      clearInterval(interval);
+    };
   }, []);
 
   const approveSubmission = async (id: string, user?: { id: string; name: string; role: string }) => {
     const submission = submissions.find(s => s.id === id);
+    const numericId = parseInt(id, 10);
     
     try {
-      if (useDatabase) {
-        await submissionService.approve(id);
+      await publicSubmissionService.approve(numericId);
+      
+      // Add to readings
+      if (submission) {
+        await readingService.create({
+          site_id: submission.siteId,
+          level: submission.detectedLevel,
+          status: submission.detectedLevel > 200 ? 'critical' : 
+                  submission.detectedLevel > 60 ? 'warning' : 'normal',
+          source: 'public',
+          submitter_name: submission.submitter,
+          recorded_at: new Date().toISOString(),
+        });
         
-        // Add to readings
-        if (submission) {
-          await readingService.create({
-            site_id: submission.siteId,
-            level: submission.detectedLevel,
-            status: submission.detectedLevel > 200 ? 'critical' : 
-                    submission.detectedLevel > 60 ? 'warning' : 'normal',
-            source: 'public',
-            submitter_name: submission.submitter,
-            recorded_at: new Date().toISOString(),
+        // Log activity
+        if (user) {
+          await activityLogger.logApprove('public_submissions', id, user, {
+            submitter: submission.submitter,
+            site: submission.siteName,
+            level: submission.detectedLevel
           });
-          
-          // Log activity
-          if (user) {
-            await activityLogger.logApprove('submissions', id, user, {
-              submitter: submission.submitter,
-              site: submission.siteName,
-              level: submission.detectedLevel
-            });
-          }
-        }
-        
-        await Promise.all([refreshSubmissions(), refreshReadings()]);
-      } else {
-        // Fallback to local state
-        setSubmissions(prev => 
-          prev.map(sub => 
-            sub.id === id ? { ...sub, status: "approved" as const } : sub
-          )
-        );
-
-        const submission = submissions.find(s => s.id === id);
-        if (submission) {
-          const newReading: RecentReading = {
-            id: `R-${Date.now()}`,
-            siteId: submission.siteId,
-            siteName: submission.siteName,
-            level: submission.detectedLevel,
-            status: submission.detectedLevel > 200 ? "critical" : 
-                    submission.detectedLevel > 60 ? "warning" : "normal",
-            timestamp: "Just now",
-            source: "public",
-            submitterName: submission.submitter,
-          };
-          setRecentReadings(prev => [newReading, ...prev].slice(0, 10));
         }
       }
+      
+      await Promise.all([refreshSubmissions(), refreshReadings()]);
     } catch (error) {
-      console.error('Failed to approve submission:', error);
-      // Fallback to local state update
-      setSubmissions(prev => 
-        prev.map(sub => 
-          sub.id === id ? { ...sub, status: "approved" as const } : sub
-        )
-      );
+      console.error('Failed to approve public submission:', error);
     }
   };
 
   const rejectSubmission = async (id: string, user?: { id: string; name: string; role: string }) => {
     const submission = submissions.find(s => s.id === id);
+    const numericId = parseInt(id, 10);
     
     try {
-      if (useDatabase) {
-        await submissionService.reject(id);
-        
-        // Log activity
-        if (user && submission) {
-          await activityLogger.logReject('submissions', id, user, {
-            submitter: submission.submitter,
-            site: submission.siteName,
-            reason: 'Rejected by reviewer'
-          });
-        }
-        
-        await refreshSubmissions();
-      } else {
-        setSubmissions(prev => 
-          prev.map(sub => 
-            sub.id === id ? { ...sub, status: "rejected" as const } : sub
-          )
-        );
+      await publicSubmissionService.reject(numericId);
+      
+      // Log activity
+      if (user && submission) {
+        await activityLogger.logReject('public_submissions', id, user, {
+          submitter: submission.submitter,
+          site: submission.siteName,
+          reason: 'Rejected by reviewer'
+        });
       }
+      
+      await refreshSubmissions();
     } catch (error) {
-      console.error('Failed to reject submission:', error);
-      setSubmissions(prev => 
-        prev.map(sub => 
-          sub.id === id ? { ...sub, status: "rejected" as const } : sub
-        )
-      );
+      console.error('Failed to reject public submission:', error);
     }
   };
 

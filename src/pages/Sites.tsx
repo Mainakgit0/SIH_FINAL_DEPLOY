@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Search, Filter, Download, MapPin, Activity, Calendar, MoreVertical } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Search, Filter, Download, MapPin, Activity, MoreVertical } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { siteService, readingService } from "@/lib/database";
 
 interface Site {
   id: string;
@@ -47,8 +48,81 @@ const mockSites: Site[] = [
 export default function Sites() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [sites, setSites] = useState<Site[]>(mockSites);
+  const [loading, setLoading] = useState(true);
 
-  const filteredSites = mockSites.filter((site) => {
+  useEffect(() => {
+    loadSites();
+  }, []);
+
+  const loadSites = async () => {
+    try {
+      // Load sites from database
+      const dbSites = await siteService.getAll();
+      const dbReadings = await readingService.getRecent(50);
+      
+      if (dbSites.length > 0) {
+        // Create a map of latest readings by site_id
+        const readingsMap = new Map<string, { level: number; status: string; recorded_at: string }>();
+        dbReadings.forEach(r => {
+          if (!readingsMap.has(r.site_id)) {
+            readingsMap.set(r.site_id, { level: r.level, status: r.status, recorded_at: r.recorded_at });
+          }
+        });
+        
+        const mappedSites: Site[] = dbSites.map(s => {
+          const reading = readingsMap.get(s.site_id);
+          const level = reading?.level || 0;
+          let status: Site["status"] = "offline";
+          
+          if (reading) {
+            if (level >= s.danger_level) status = "critical";
+            else if (level >= s.warning_level) status = "warning";
+            else status = "normal";
+          }
+          
+          // Calculate time ago
+          const lastUpdate = reading?.recorded_at 
+            ? getTimeAgo(new Date(reading.recorded_at))
+            : "No data";
+          
+          return {
+            id: s.site_id,
+            name: s.name,
+            river: s.river,
+            state: s.state,
+            status,
+            level,
+            dangerLevel: s.danger_level,
+            warningLevel: s.warning_level,
+            lastUpdate,
+            operator: "CWC",
+          };
+        });
+        
+        setSites(mappedSites);
+      }
+    } catch (error) {
+      console.log("Using mock data for sites:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getTimeAgo = (date: Date): string => {
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    
+    if (diffMins < 1) return "Just now";
+    if (diffMins < 60) return `${diffMins} min ago`;
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+    const diffDays = Math.floor(diffHours / 24);
+    return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+  };
+
+  const filteredSites = sites.filter((site) => {
     const matchesSearch =
       site.name.toLowerCase().includes(search.toLowerCase()) ||
       site.river.toLowerCase().includes(search.toLowerCase()) ||

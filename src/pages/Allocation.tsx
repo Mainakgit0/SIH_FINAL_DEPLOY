@@ -22,6 +22,7 @@ import {
 import { allocationService, siteService } from "@/lib/database";
 import { activityLogger } from "@/lib/activityLogger";
 import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/lib/supabase";
 
 interface Allocation {
   id: string;
@@ -39,6 +40,18 @@ interface Site {
   id: string;
   name: string;
 }
+
+interface FieldPerson {
+  id: string;
+  name: string;
+  phone: string;
+}
+
+const fallbackFieldPersonnel: FieldPerson[] = [
+  { id: "FP001", name: "Sunita Devi", phone: "9876543210" },
+  { id: "FP002", name: "Rajesh Kumar", phone: "9876543211" },
+  { id: "FP003", name: "Meera Sharma", phone: "9876543212" },
+];
 
 const fallbackSites: Site[] = [
   { id: "DEL-001", name: "Delhi Railway Bridge" },
@@ -62,12 +75,13 @@ export default function Allocation() {
   const { user } = useAuth();
   const [allocations, setAllocations] = useState<Allocation[]>(fallbackAllocations);
   const [sites, setSites] = useState<Site[]>(fallbackSites);
+  const [fieldPersonnel, setFieldPersonnel] = useState<FieldPerson[]>(fallbackFieldPersonnel);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [useDatabase, setUseDatabase] = useState(true);
+  const [formError, setFormError] = useState("");
   const [formData, setFormData] = useState({
-    personName: "",
-    phone: "",
+    personId: "",
     siteId: "",
     dueDate: "",
     notes: "",
@@ -76,9 +90,26 @@ export default function Allocation() {
   const loadData = async () => {
     setIsLoading(true);
     try {
+      // Load field personnel
+      const { data: fpData } = await supabase
+        .from("users")
+        .select("*")
+        .eq("role", "field_personnel")
+        .order("name");
+      
+      if (fpData && fpData.length > 0) {
+        setFieldPersonnel(fpData.map(fp => ({
+          id: fp.username, // FP ID stored as username
+          name: fp.name,
+          phone: fp.phone || "",
+        })));
+      }
+      
       // Load sites
       const dbSites = await siteService.getAll();
-      setSites(dbSites.map(s => ({ id: s.site_id, name: s.name })));
+      if (dbSites.length > 0) {
+        setSites(dbSites.map(s => ({ id: s.site_id, name: s.name })));
+      }
       
       // Load allocations
       const dbAllocations = await allocationService.getAll();
@@ -104,20 +135,69 @@ export default function Allocation() {
 
   useEffect(() => {
     loadData();
+    
+    // Set up real-time subscription for allocations
+    const allocationsChannel = supabase
+      .channel('allocations_changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'allocations' },
+        (payload) => {
+          console.log('Allocation change:', payload);
+          loadData(); // Refresh data on any change
+        }
+      )
+      .subscribe();
+
+    // Set up real-time subscription for users (field personnel)
+    const usersChannel = supabase
+      .channel('users_changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'users' },
+        (payload) => {
+          console.log('Users change:', payload);
+          loadData(); // Refresh data on any change
+        }
+      )
+      .subscribe();
+
+    // Also poll every 30 seconds as backup
+    const interval = setInterval(loadData, 30000);
+
+    return () => {
+      supabase.removeChannel(allocationsChannel);
+      supabase.removeChannel(usersChannel);
+      clearInterval(interval);
+    };
   }, []);
 
   const handleCreateAllocation = async () => {
-    if (!formData.personName || !formData.phone || !formData.siteId || !formData.dueDate) {
+    setFormError("");
+    
+    if (!formData.personId || !formData.siteId || !formData.dueDate) {
+      setFormError("Please fill all required fields");
+      return;
+    }
+
+    // Verify person exists
+    const person = fieldPersonnel.find(p => p.id === formData.personId);
+    if (!person) {
+      setFormError("Person not verified. Please select a valid field personnel.");
       return;
     }
 
     const site = sites.find(s => s.id === formData.siteId);
+    if (!site) {
+      setFormError("Site not found. Please select a valid site.");
+      return;
+    }
     
     try {
       if (useDatabase) {
         const created = await allocationService.create({
-          person_name: formData.personName,
-          phone: formData.phone,
+          person_name: person.name,
+          phone: person.phone,
           site_id: formData.siteId,
           assigned_by: user?.id || '',
           assigned_date: new Date().toISOString().split("T")[0],
@@ -130,7 +210,7 @@ export default function Allocation() {
         if (user) {
           await activityLogger.logCreate('allocations', created.id, 
             { id: user.id, name: user.name, role: user.role },
-            { person: formData.personName, site: site?.name, dueDate: formData.dueDate }
+            { person: person.name, site: site.name, dueDate: formData.dueDate }
           );
         }
         
@@ -138,9 +218,9 @@ export default function Allocation() {
       } else {
         const newAllocation: Allocation = {
           id: `A-${Date.now()}`,
-          personName: formData.personName,
-          phone: formData.phone,
-          siteName: site?.name || "",
+          personName: person.name,
+          phone: person.phone,
+          siteName: site.name,
           siteId: formData.siteId,
           assignedDate: new Date().toISOString().split("T")[0],
           dueDate: formData.dueDate,
@@ -154,9 +234,9 @@ export default function Allocation() {
       // Fallback to local state
       const newAllocation: Allocation = {
         id: `A-${Date.now()}`,
-        personName: formData.personName,
-        phone: formData.phone,
-        siteName: site?.name || "",
+        personName: person.name,
+        phone: person.phone,
+        siteName: site.name,
         siteId: formData.siteId,
         assignedDate: new Date().toISOString().split("T")[0],
         dueDate: formData.dueDate,
@@ -166,7 +246,7 @@ export default function Allocation() {
       setAllocations(prev => [newAllocation, ...prev]);
     }
 
-    setFormData({ personName: "", phone: "", siteId: "", dueDate: "", notes: "" });
+    setFormData({ personId: "", siteId: "", dueDate: "", notes: "" });
     setDialogOpen(false);
   };
 
@@ -232,24 +312,36 @@ export default function Allocation() {
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4 pt-4">
+                {formError && (
+                  <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                    {formError}
+                  </div>
+                )}
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Person Name</label>
-                  <Input
-                    placeholder="Enter person's name"
-                    value={formData.personName}
-                    onChange={(e) => setFormData(prev => ({ ...prev, personName: e.target.value }))}
-                  />
+                  <label className="text-sm font-medium">Field Personnel *</label>
+                  <Select 
+                    value={formData.personId} 
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, personId: value }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select field personnel" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {fieldPersonnel.length === 0 ? (
+                        <SelectItem value="none" disabled>No field personnel found</SelectItem>
+                      ) : (
+                        fieldPersonnel.map(person => (
+                          <SelectItem key={person.id} value={person.id}>
+                            {person.name} ({person.id}) - {person.phone}
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">Only verified field personnel can be assigned</p>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Phone Number</label>
-                  <Input
-                    placeholder="+91 XXXXX XXXXX"
-                    value={formData.phone}
-                    onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Site</label>
+                  <label className="text-sm font-medium">Site to Visit *</label>
                   <Select value={formData.siteId} onValueChange={(value) => setFormData(prev => ({ ...prev, siteId: value }))}>
                     <SelectTrigger>
                       <SelectValue placeholder="Select a site" />
@@ -264,10 +356,11 @@ export default function Allocation() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Due Date</label>
+                  <label className="text-sm font-medium">Due Date *</label>
                   <Input
                     type="date"
                     value={formData.dueDate}
+                    min={new Date().toISOString().split("T")[0]}
                     onChange={(e) => setFormData(prev => ({ ...prev, dueDate: e.target.value }))}
                   />
                 </div>
@@ -280,7 +373,7 @@ export default function Allocation() {
                   />
                 </div>
                 <div className="flex justify-end gap-2 pt-4">
-                  <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+                  <Button variant="outline" onClick={() => { setDialogOpen(false); setFormError(""); }}>Cancel</Button>
                   <Button onClick={handleCreateAllocation}>Create Allocation</Button>
                 </div>
               </div>
@@ -338,7 +431,6 @@ export default function Allocation() {
                   <th>Site</th>
                   <th>Assigned</th>
                   <th>Due Date</th>
-                  <th>Status</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -371,7 +463,6 @@ export default function Allocation() {
                     </td>
                     <td className="text-sm">{allocation.assignedDate}</td>
                     <td className="text-sm">{allocation.dueDate}</td>
-                    <td>{getStatusBadge(allocation.status)}</td>
                     <td>
                       <Button
                         variant="ghost"

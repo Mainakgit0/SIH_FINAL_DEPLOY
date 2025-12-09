@@ -38,13 +38,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const dbUser = await userService.authenticate(username, password);
       
       if (dbUser) {
+        // Convert region from "South Zone" format to "south" format for map bounds
+        const normalizeRegion = (region?: string): User['region'] | undefined => {
+          if (!region) return undefined;
+          const regionMap: Record<string, User['region']> = {
+            'north zone': 'north',
+            'south zone': 'south',
+            'east zone': 'east',
+            'west zone': 'west',
+            'central zone': 'central',
+            'north': 'north',
+            'south': 'south',
+            'east': 'east',
+            'west': 'west',
+            'central': 'central',
+          };
+          return regionMap[region.toLowerCase()] || undefined;
+        };
+        
         const userForContext: User = {
           id: dbUser.id,
           username: dbUser.username,
           password: '', // Don't store password
           role: dbUser.role === 'admin' ? 'analyst' : dbUser.role as User['role'],
           name: dbUser.name,
-          email: dbUser.email
+          email: dbUser.email,
+          region: normalizeRegion((dbUser as any).region)
         };
         
         setUser(userForContext);

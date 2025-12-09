@@ -75,7 +75,10 @@ export const rolePermissions = {
     canManageUsers: false,
     canViewAllSubmissions: false,
     canAllocate: false,
-    canViewActivityLog: false
+    canViewActivityLog: false,
+    canViewFieldSubmissions: false,
+    canManageFieldPersonnel: false,
+    canViewAIInsights: false
   },
   supervisor: {
     canSubmitData: true,
@@ -85,17 +88,23 @@ export const rolePermissions = {
     canManageUsers: false,
     canViewAllSubmissions: true,
     canAllocate: true,
-    canViewActivityLog: true
+    canViewActivityLog: true,
+    canViewFieldSubmissions: true,
+    canManageFieldPersonnel: true,
+    canViewAIInsights: false
   },
   analyst: {
-    canSubmitData: true,
-    canViewOwnSubmissions: true,
+    canSubmitData: false,
+    canViewOwnSubmissions: false,
     canViewDashboard: true,
     canViewReports: true,
     canManageUsers: false,
-    canViewAllSubmissions: true,
+    canViewAllSubmissions: false,
     canAllocate: false,
-    canViewActivityLog: false
+    canViewActivityLog: false,
+    canViewFieldSubmissions: true,
+    canManageFieldPersonnel: false,
+    canViewAIInsights: true
   }
 };
 
@@ -107,21 +116,24 @@ export const authenticateUser = (username: string, password: string): User | nul
 };
 
 export const getUserPermissions = (role: User['role'], userId?: string) => {
-  // Admin user (id: '1') gets full permissions including user management but no reports
+  // Admin user (id: '1') - no public submissions access
   if (userId === '1') {
     return {
-      canSubmitData: true,
-      canViewOwnSubmissions: true,
+      canSubmitData: false,
+      canViewOwnSubmissions: false,
       canViewDashboard: true,
       canViewReports: false,
       canManageUsers: true,
-      canViewAllSubmissions: true,
+      canViewAllSubmissions: false,
       canAllocate: false,
-      canViewActivityLog: true
+      canViewActivityLog: true,
+      canViewFieldSubmissions: true,
+      canManageFieldPersonnel: true,
+      canViewAIInsights: false
     };
   }
   
-  // Field Personnel analyst (id: '3') - no submissions access
+  // Analyst (id: '3') - no public submissions access, but has AI insights
   if (userId === '3') {
     return {
       canSubmitData: false,
@@ -129,9 +141,12 @@ export const getUserPermissions = (role: User['role'], userId?: string) => {
       canViewDashboard: true,
       canViewReports: true,
       canManageUsers: false,
-      canViewAllSubmissions: true,
+      canViewAllSubmissions: false,
       canAllocate: false,
-      canViewActivityLog: false
+      canViewActivityLog: false,
+      canViewFieldSubmissions: true,
+      canManageFieldPersonnel: false,
+      canViewAIInsights: true
     };
   }
   

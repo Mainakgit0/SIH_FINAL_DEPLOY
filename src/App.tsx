@@ -19,6 +19,9 @@ import SiteConfig from "./pages/admin/SiteConfig";
 import Settings from "./pages/admin/Settings";
 import ActivityLog from "./pages/admin/ActivityLog";
 import Allocation from "./pages/Allocation";
+import FieldSubmissions from "./pages/FieldSubmissions";
+import FieldPersonnel from "./pages/FieldPersonnel";
+import AIInsights from "./pages/AIInsights";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -41,6 +44,9 @@ const App = () => (
             <Route path="/reports" element={<ProtectedRoute requiredPermission="canViewReports"><Reports /></ProtectedRoute>} />
             <Route path="/submissions" element={<ProtectedRoute requiredPermission="canSubmitData"><Submissions /></ProtectedRoute>} />
             <Route path="/allocation" element={<ProtectedRoute requiredPermission="canAllocate"><Allocation /></ProtectedRoute>} />
+            <Route path="/field-submissions" element={<ProtectedRoute requiredPermission="canViewFieldSubmissions"><FieldSubmissions /></ProtectedRoute>} />
+            <Route path="/field-personnel" element={<ProtectedRoute requiredPermission="canManageFieldPersonnel"><FieldPersonnel /></ProtectedRoute>} />
+            <Route path="/ai-insights" element={<ProtectedRoute requiredPermission="canViewAIInsights"><AIInsights /></ProtectedRoute>} />
             <Route path="/admin/users" element={<ProtectedRoute requiredPermission="canManageUsers"><Users /></ProtectedRoute>} />
             <Route path="/admin/sites" element={<ProtectedRoute requiredPermission="canManageUsers"><SiteConfig /></ProtectedRoute>} />
             <Route path="/admin/settings" element={<ProtectedRoute requiredPermission="canManageUsers"><Settings /></ProtectedRoute>} />

@@ -172,12 +172,21 @@ export function MapView() {
     .filter((m): m is MapMarker => m !== null);
 
   // Merge markers - public submissions override default markers for same location
-  const allMarkers = siteMarkers.map(marker => {
+  const mergedMarkers = siteMarkers.map(marker => {
     const publicMarker = publicMarkers.find(pm => 
       Math.abs(pm.lat - marker.lat) < 0.1 && Math.abs(pm.lng - marker.lng) < 0.1
     );
     return publicMarker || marker;
   });
+  
+  // Filter markers by region if user is a supervisor with a region
+  const allMarkers = userRegion && regionConfig 
+    ? mergedMarkers.filter(marker => {
+        const [[south, west], [north, east]] = regionConfig.bounds;
+        return marker.lat >= south && marker.lat <= north && 
+               marker.lng >= west && marker.lng <= east;
+      })
+    : mergedMarkers;
 
   return (
     <div className="data-card h-full flex flex-col overflow-hidden">

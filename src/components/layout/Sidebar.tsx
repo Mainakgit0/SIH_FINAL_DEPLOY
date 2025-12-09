@@ -12,6 +12,9 @@ import {
   Database,
   ClipboardList,
   ScrollText,
+  UserCheck,
+  UserPlus,
+  Brain,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -23,7 +26,10 @@ const navigation = [
   { name: "Sites", href: "/sites", icon: MapPin },
   { name: "Alerts", href: "/alerts", icon: AlertTriangle, badge: 12 },
   { name: "Reports", href: "/reports", icon: FileText, permission: "canViewReports" as const },
-  { name: "Submissions", href: "/submissions", icon: Upload, badge: 5, permission: "canSubmitData" as const },
+  { name: "AI Insights", href: "/ai-insights", icon: Brain, permission: "canViewAIInsights" as const },
+  { name: "Public Submissions", href: "/submissions", icon: Upload, badge: 5, permission: "canSubmitData" as const },
+  { name: "Submissions", href: "/field-submissions", icon: UserCheck, permission: "canViewFieldSubmissions" as const },
+  { name: "Field Personnel Details", href: "/field-personnel", icon: UserPlus, permission: "canManageFieldPersonnel" as const },
   { name: "Allocation", href: "/allocation", icon: ClipboardList, permission: "canAllocate" as const },
 ];
 

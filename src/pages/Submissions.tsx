@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Camera, Clock, CheckCircle, XCircle, Eye, AlertTriangle, User } from "lucide-react";
+import { Camera, Clock, CheckCircle, XCircle, Eye, AlertTriangle, User, X } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -20,6 +20,7 @@ export default function Submissions() {
   const { submissions, approveSubmission, rejectSubmission } = useSubmissions();
   const { user } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [photoPreview, setPhotoPreview] = useState<{ url: string; title: string } | null>(null);
 
   const getFilteredSubmissions = (status: string) => {
     if (status === "all") return submissions;
@@ -48,8 +49,18 @@ export default function Submissions() {
       style={{ animationDelay: `${index * 50}ms`, opacity: 0 }}
     >
       <div className="flex flex-col lg:flex-row lg:items-start gap-4">
-        {/* Photo Preview */}
-        <div className="w-full lg:w-32 h-24 lg:h-20 bg-surface-sunken rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
+        {/* Photo Preview - Clickable */}
+        <div 
+          className={cn(
+            "w-full lg:w-32 h-24 lg:h-20 bg-surface-sunken rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden",
+            submission.hasPhoto && submission.photoUrl && "cursor-pointer hover:opacity-80 transition-opacity"
+          )}
+          onClick={() => {
+            if (submission.hasPhoto && submission.photoUrl) {
+              setPhotoPreview({ url: submission.photoUrl, title: submission.siteName });
+            }
+          }}
+        >
           {submission.hasPhoto && submission.photoUrl ? (
             <img 
               src={submission.photoUrl} 
@@ -82,7 +93,7 @@ export default function Submissions() {
                   <User className="w-3 h-3" />
                   {submission.submitter}
                 </span>
-                <span className="font-mono text-xs">{submission.siteId}</span>
+                {submission.siteId && <span className="font-mono text-xs">Site #{submission.siteId}</span>}
               </div>
             </div>
             <div className="flex flex-col items-end gap-1">
@@ -255,18 +266,78 @@ export default function Submissions() {
           </TabsList>
 
           <TabsContent value="all" className="space-y-3">
-            {getFilteredSubmissions("all").map((sub, index) => renderSubmissionCard(sub, index))}
+            {getFilteredSubmissions("all").length === 0 ? (
+              <div className="data-card p-8 text-center">
+                <Camera className="w-12 h-12 mx-auto text-muted-foreground/50 mb-4" />
+                <h3 className="text-lg font-medium mb-2">No Submissions Yet</h3>
+                <p className="text-muted-foreground text-sm">Public submissions will appear here once users submit water level reports.</p>
+              </div>
+            ) : (
+              getFilteredSubmissions("all").map((sub, index) => renderSubmissionCard(sub, index))
+            )}
           </TabsContent>
           <TabsContent value="pending" className="space-y-3">
-            {getFilteredSubmissions("pending").map((sub, index) => renderSubmissionCard(sub, index))}
+            {getFilteredSubmissions("pending").length === 0 ? (
+              <div className="data-card p-8 text-center">
+                <CheckCircle className="w-12 h-12 mx-auto text-status-normal/50 mb-4" />
+                <h3 className="text-lg font-medium mb-2">No Pending Submissions</h3>
+                <p className="text-muted-foreground text-sm">All submissions have been reviewed.</p>
+              </div>
+            ) : (
+              getFilteredSubmissions("pending").map((sub, index) => renderSubmissionCard(sub, index))
+            )}
           </TabsContent>
           <TabsContent value="approved" className="space-y-3">
-            {getFilteredSubmissions("approved").map((sub, index) => renderSubmissionCard(sub, index))}
+            {getFilteredSubmissions("approved").length === 0 ? (
+              <div className="data-card p-8 text-center">
+                <CheckCircle className="w-12 h-12 mx-auto text-muted-foreground/50 mb-4" />
+                <h3 className="text-lg font-medium mb-2">No Approved Submissions</h3>
+                <p className="text-muted-foreground text-sm">Approved submissions will appear here.</p>
+              </div>
+            ) : (
+              getFilteredSubmissions("approved").map((sub, index) => renderSubmissionCard(sub, index))
+            )}
           </TabsContent>
           <TabsContent value="rejected" className="space-y-3">
-            {getFilteredSubmissions("rejected").map((sub, index) => renderSubmissionCard(sub, index))}
+            {getFilteredSubmissions("rejected").length === 0 ? (
+              <div className="data-card p-8 text-center">
+                <XCircle className="w-12 h-12 mx-auto text-muted-foreground/50 mb-4" />
+                <h3 className="text-lg font-medium mb-2">No Rejected Submissions</h3>
+                <p className="text-muted-foreground text-sm">Rejected submissions will appear here.</p>
+              </div>
+            ) : (
+              getFilteredSubmissions("rejected").map((sub, index) => renderSubmissionCard(sub, index))
+            )}
           </TabsContent>
         </Tabs>
+
+        {/* Photo Preview Dialog */}
+        <Dialog open={!!photoPreview} onOpenChange={() => setPhotoPreview(null)}>
+          <DialogContent className="max-w-4xl p-0 overflow-hidden">
+            <div className="relative">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="absolute top-2 right-2 z-10 bg-black/50 hover:bg-black/70 text-white rounded-full"
+                onClick={() => setPhotoPreview(null)}
+              >
+                <X className="w-5 h-5" />
+              </Button>
+              {photoPreview && (
+                <img
+                  src={photoPreview.url}
+                  alt={photoPreview.title}
+                  className="w-full h-auto max-h-[80vh] object-contain bg-black"
+                />
+              )}
+            </div>
+            {photoPreview && (
+              <div className="p-4 bg-card">
+                <p className="text-sm text-muted-foreground">{photoPreview.title}</p>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );

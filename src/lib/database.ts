@@ -180,16 +180,104 @@ export const readingService = {
   }
 };
 
-// ============ SUBMISSION SERVICES ============
+// ============ PUBLIC SUBMISSION SERVICES (for public_submissions table) ============
+// Schema: id (serial), site_id (int), water_level, latitude, longitude, submitter_name, 
+// submitter_email, submitter_phone, photo_url, status (enum), notes, submitted_at
+export interface DbPublicSubmission {
+  id: number;
+  site_id: number | null;
+  water_level: number;
+  temperature: number | null;
+  latitude: number;
+  longitude: number;
+  location_accuracy: number | null;
+  submitter_name: string | null;
+  submitter_email: string | null;
+  submitter_phone: string | null;
+  photo_url: string | null;
+  photo_thumbnail_url: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  notes: string | null;
+  review_notes: string | null;
+  submitted_at: string;
+  reviewed_at: string | null;
+  reviewed_by: number | null;
+}
+
+export const publicSubmissionService = {
+  async getAll(): Promise<DbPublicSubmission[]> {
+    console.log('Fetching all public submissions...');
+    const { data, error } = await supabase
+      .from('public_submissions')
+      .select('*')
+      .order('submitted_at', { ascending: false });
+    
+    console.log('Public submissions result:', { data, error });
+    if (error) throw error;
+    return (data || []) as DbPublicSubmission[];
+  },
+
+  async getByStatus(status: DbPublicSubmission['status']): Promise<DbPublicSubmission[]> {
+    const { data, error } = await supabase
+      .from('public_submissions')
+      .select('*')
+      .eq('status', status)
+      .order('submitted_at', { ascending: false });
+    
+    if (error) throw error;
+    return (data || []) as DbPublicSubmission[];
+  },
+
+  async create(submission: Omit<DbPublicSubmission, 'id' | 'submitted_at' | 'reviewed_at'>): Promise<DbPublicSubmission> {
+    console.log('Creating public submission:', submission);
+    const { data, error } = await supabase
+      .from('public_submissions')
+      .insert([submission])
+      .select()
+      .single();
+    
+    console.log('Create public submission result:', { data, error });
+    if (error) throw error;
+    return data as DbPublicSubmission;
+  },
+
+  async updateStatus(id: number, status: DbPublicSubmission['status'], reviewedBy?: number): Promise<DbPublicSubmission> {
+    console.log('Updating public submission status:', id, status);
+    const { data, error } = await supabase
+      .from('public_submissions')
+      .update({ 
+        status, 
+        reviewed_at: new Date().toISOString(),
+        reviewed_by: reviewedBy || null
+      })
+      .eq('id', id)
+      .select()
+      .single();
+    
+    console.log('Update public submission result:', { data, error });
+    if (error) throw error;
+    return data as DbPublicSubmission;
+  },
+
+  async approve(id: number, reviewedBy?: number): Promise<DbPublicSubmission> {
+    return this.updateStatus(id, 'approved', reviewedBy);
+  },
+
+  async reject(id: number, reviewedBy?: number): Promise<DbPublicSubmission> {
+    return this.updateStatus(id, 'rejected', reviewedBy);
+  }
+};
+
+// ============ FIELD PERSONNEL SUBMISSION SERVICES (for submissions table) ============
 export const submissionService = {
   async getAll(): Promise<DbSubmission[]> {
-    console.log('Fetching all submissions...');
+    console.log('Fetching all field submissions...');
     const { data, error } = await supabase
       .from('submissions')
       .select('*')
       .order('created_at', { ascending: false });
     
-    console.log('Submissions result:', { data, error });
+    console.log('Field submissions result:', { data, error });
     if (error) throw error;
     return (data || []) as DbSubmission[];
   },
@@ -206,20 +294,20 @@ export const submissionService = {
   },
 
   async create(submission: Omit<DbSubmission, 'id' | 'created_at' | 'updated_at'>): Promise<DbSubmission> {
-    console.log('Creating submission:', submission);
+    console.log('Creating field submission:', submission);
     const { data, error } = await supabase
       .from('submissions')
       .insert([submission])
       .select()
       .single();
     
-    console.log('Create submission result:', { data, error });
+    console.log('Create field submission result:', { data, error });
     if (error) throw error;
     return data as DbSubmission;
   },
 
   async updateStatus(id: string, status: DbSubmission['status']): Promise<DbSubmission> {
-    console.log('Updating submission status:', id, status);
+    console.log('Updating field submission status:', id, status);
     const { data, error } = await supabase
       .from('submissions')
       .update({ status, updated_at: new Date().toISOString() })
@@ -227,7 +315,7 @@ export const submissionService = {
       .select()
       .single();
     
-    console.log('Update submission result:', { data, error });
+    console.log('Update field submission result:', { data, error });
     if (error) throw error;
     return data as DbSubmission;
   },

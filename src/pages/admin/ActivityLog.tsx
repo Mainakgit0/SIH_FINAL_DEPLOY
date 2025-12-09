@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Clock, User, Database, Shield, RefreshCw, Search, Filter } from "lucide-react";
+import { Clock, User, Database, Shield, RefreshCw, Search, Download } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -124,6 +124,39 @@ export default function ActivityLog() {
     }
   };
 
+  const exportToCSV = () => {
+    // CSV headers
+    const headers = ['Timestamp', 'Action', 'Table', 'Record ID', 'User Name', 'User Role', 'Details'];
+    
+    // Convert logs to CSV rows
+    const rows = filteredLogs.map(log => [
+      new Date(log.created_at).toLocaleString(),
+      log.action,
+      log.table_name,
+      log.record_id || '',
+      log.user_name || 'System',
+      log.user_role || '',
+      log.details ? JSON.stringify(log.details).replace(/"/g, '""') : ''
+    ]);
+    
+    // Combine headers and rows
+    const csvContent = [
+      headers.join(','),
+      ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
+    ].join('\n');
+    
+    // Create and download file
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `activity_log_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <DashboardLayout>
       <div className="p-6 space-y-6">
@@ -146,6 +179,10 @@ export default function ActivityLog() {
             <Button variant="outline" size="sm" onClick={loadLogs} disabled={isLoading}>
               <RefreshCw className={cn("w-4 h-4 mr-2", isLoading && "animate-spin")} />
               Refresh
+            </Button>
+            <Button variant="outline" size="sm" onClick={exportToCSV}>
+              <Download className="w-4 h-4 mr-2" />
+              Export CSV
             </Button>
           </div>
         </div>
