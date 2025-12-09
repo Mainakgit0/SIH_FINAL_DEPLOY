@@ -61,21 +61,6 @@ export function KPICard({
             )}
           />
         </div>
-        {trend && TrendIcon && (
-          <div
-            className={cn(
-              "flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full",
-              trend.value > 0
-                ? "bg-status-critical/10 text-status-critical"
-                : trend.value < 0
-                ? "bg-status-normal/10 text-status-normal"
-                : "bg-muted text-muted-foreground"
-            )}
-          >
-            <TrendIcon className="w-3 h-3" />
-            <span>{Math.abs(trend.value)}%</span>
-          </div>
-        )}
       </div>
 
       <div className="space-y-1">

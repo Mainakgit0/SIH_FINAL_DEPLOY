@@ -1,7 +1,6 @@
 import { MapPin, AlertTriangle, Upload, RefreshCw } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { KPICard } from "@/components/dashboard/KPICard";
-import { AlertsPanel } from "@/components/dashboard/AlertsPanel";
 import { MapView } from "@/components/dashboard/MapView";
 import { RecentReadingsTable } from "@/components/dashboard/RecentReadingsTable";
 
@@ -57,17 +56,9 @@ export default function Dashboard() {
           />
         </div>
 
-        {/* Main Content Grid */}
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          {/* Map - Takes 2 columns */}
-          <div className="xl:col-span-2 h-[500px]">
-            <MapView />
-          </div>
-
-          {/* Alerts Panel */}
-          <div className="h-[500px]">
-            <AlertsPanel />
-          </div>
+        {/* Map - Full Width */}
+        <div className="h-[500px]">
+          <MapView />
         </div>
 
         {/* Recent Readings */}

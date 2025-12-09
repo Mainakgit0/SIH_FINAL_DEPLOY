@@ -1,6 +1,7 @@
 import { ArrowUp, ArrowDown, Minus, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useSubmissions } from "@/contexts/SubmissionsContext";
 
 interface Reading {
   id: string;
@@ -10,20 +11,37 @@ interface Reading {
   status: "normal" | "warning" | "critical";
   time: string;
   trend: "up" | "down" | "stable";
+  source?: "sensor" | "public";
+  submitterName?: string;
 }
 
-const mockReadings: Reading[] = [
-  { id: "1", site: "Yamuna at Delhi Railway Bridge", level: 207.35, change: 0.45, status: "critical", time: "2 min ago", trend: "up" },
-  { id: "2", site: "Ganga at Varanasi", level: 65.23, change: 0.12, status: "warning", time: "3 min ago", trend: "up" },
-  { id: "3", site: "Mahanadi at Cuttack", level: 27.81, change: 0.08, status: "critical", time: "4 min ago", trend: "up" },
-  { id: "4", site: "Narmada at Bharuch", level: 12.84, change: -0.02, status: "warning", time: "5 min ago", trend: "down" },
-  { id: "5", site: "Brahmaputra at Guwahati", level: 48.92, change: 0.00, status: "normal", time: "5 min ago", trend: "stable" },
-  { id: "6", site: "Sutlej at Ludhiana", level: 22.15, change: -0.05, status: "normal", time: "6 min ago", trend: "down" },
-  { id: "7", site: "Godavari at Nasik", level: 32.10, change: 0.01, status: "normal", time: "7 min ago", trend: "stable" },
-  { id: "8", site: "Cauvery at Trichy", level: 28.44, change: -0.03, status: "normal", time: "8 min ago", trend: "down" },
+const defaultReadings: Reading[] = [
+  { id: "1", site: "Yamuna at Delhi Railway Bridge", level: 207.35, change: 0.45, status: "critical", time: "2 min ago", trend: "up", source: "sensor" },
+  { id: "2", site: "Ganga at Varanasi", level: 65.23, change: 0.12, status: "warning", time: "3 min ago", trend: "up", source: "sensor" },
+  { id: "3", site: "Mahanadi at Cuttack", level: 27.81, change: 0.08, status: "critical", time: "4 min ago", trend: "up", source: "sensor" },
+  { id: "4", site: "Narmada at Bharuch", level: 12.84, change: -0.02, status: "warning", time: "5 min ago", trend: "down", source: "sensor" },
+  { id: "5", site: "Brahmaputra at Guwahati", level: 48.92, change: 0.00, status: "normal", time: "5 min ago", trend: "stable", source: "sensor" },
 ];
 
 export function RecentReadingsTable() {
+  const { recentReadings } = useSubmissions();
+
+  // Combine context readings with default readings
+  const allReadings: Reading[] = [
+    ...recentReadings.map(r => ({
+      id: r.id,
+      site: r.siteName,
+      level: r.level,
+      change: 0,
+      status: r.status,
+      time: r.timestamp,
+      trend: "stable" as const,
+      source: r.source,
+      submitterName: r.submitterName,
+    })),
+    ...defaultReadings.filter(dr => !recentReadings.some(r => r.siteName === dr.site)),
+  ].slice(0, 8);
+
   const getTrendIcon = (trend: Reading["trend"]) => {
     switch (trend) {
       case "up":
@@ -62,7 +80,7 @@ export function RecentReadingsTable() {
             </tr>
           </thead>
           <tbody>
-            {mockReadings.map((reading, index) => {
+            {allReadings.map((reading, index) => {
               const TrendIcon = getTrendIcon(reading.trend);
               return (
                 <tr
@@ -82,7 +100,12 @@ export function RecentReadingsTable() {
                             : "bg-status-normal"
                         )}
                       />
-                      <span className="font-medium truncate max-w-[200px]">{reading.site}</span>
+                      <div>
+                        <span className="font-medium truncate max-w-[200px] block">{reading.site}</span>
+                        {reading.submitterName && (
+                          <span className="text-xs text-blue-600">by {reading.submitterName}</span>
+                        )}
+                      </div>
                     </div>
                   </td>
                   <td className="text-right font-mono font-medium">

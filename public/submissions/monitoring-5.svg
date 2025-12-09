@@ -1,0 +1,54 @@
+<svg width="400" height="300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky5" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#B0E0E6;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#E0F6FF;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="water5" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#5F9EA0;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#2F4F4F;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Sky -->
+  <rect width="400" height="300" fill="url(#sky5)"/>
+  
+  <!-- Clouds -->
+  <ellipse cx="100" cy="50" rx="40" ry="20" fill="white" opacity="0.8"/>
+  <ellipse cx="130" cy="45" rx="35" ry="18" fill="white" opacity="0.8"/>
+  <ellipse cx="300" cy="60" rx="45" ry="22" fill="white" opacity="0.8"/>
+  
+  <!-- Water -->
+  <ellipse cx="200" cy="210" rx="175" ry="70" fill="url(#water5)"/>
+  
+  <!-- Monitoring station building -->
+  <rect x="150" y="140" width="100" height="60" fill="#708090" rx="3"/>
+  <rect x="160" y="150" width="30" height="40" fill="#4682B4"/>
+  <rect x="210" y="150" width="30" height="40" fill="#4682B4"/>
+  
+  <!-- Roof -->
+  <polygon points="145,140 255,140 250,125 150,125" fill="#556B2F"/>
+  
+  <!-- Antenna -->
+  <rect x="198" y="110" width="4" height="15" fill="#333"/>
+  <circle cx="200" cy="108" r="4" fill="#FF0000"/>
+  
+  <!-- Door -->
+  <rect x="185" y="170" width="20" height="30" fill="#8B4513" rx="2"/>
+  <circle cx="202" cy="185" r="2" fill="#FFD700"/>
+  
+  <!-- Windows glow -->
+  <rect x="165" y="155" width="20" height="15" fill="#FFE4B5" opacity="0.6"/>
+  <rect x="215" y="155" width="20" height="15" fill="#FFE4B5" opacity="0.6"/>
+  
+  <!-- Dock -->
+  <rect x="120" y="200" width="160" height="8" fill="#8B7355"/>
+  <rect x="130" y="208" width="4" height="20" fill="#654321"/>
+  <rect x="200" y="208" width="4" height="20" fill="#654321"/>
+  <rect x="270" y="208" width="4" height="20" fill="#654321"/>
+  
+  <!-- Text overlay -->
+  <rect x="10" y="260" width="240" height="30" fill="rgba(47,79,79,0.8)" rx="4"/>
+  <text x="20" y="278" font-family="Arial" font-size="12" fill="white" font-weight="bold">Krishna - Monitoring Station</text>
+  <text x="20" y="288" font-family="Arial" font-size="10" fill="#B0E0E6">Level: 22.1m | All Systems OK</text>
+</svg>

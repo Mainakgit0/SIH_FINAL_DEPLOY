@@ -1,4 +1,4 @@
-import { Bell, Search, User, ChevronDown, Droplets } from "lucide-react";
+import { Bell, Search, User, ChevronDown, Droplets, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -10,8 +10,27 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/contexts/AuthContext";
+import { useNavigate } from "react-router-dom";
 
 export function Header() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  const getRoleDisplay = (role: string) => {
+    // Don't show role for admin user
+    if (user?.name === 'Admin') {
+      return '';
+    }
+    return role.replace('_', ' ').split(' ').map(word => 
+      word.charAt(0).toUpperCase() + word.slice(1)
+    ).join(' ');
+  };
   return (
     <header className="h-16 bg-card border-b flex items-center justify-between px-6 sticky top-0 z-50">
       {/* Logo and Title */}
@@ -90,20 +109,30 @@ export function Header() {
                 <User className="w-4 h-4 text-primary" />
               </div>
               <div className="hidden lg:flex flex-col items-start">
-                <span className="text-sm font-medium">Dr. Sharma</span>
-                <span className="text-xs text-muted-foreground">Supervisor</span>
+                <span className="text-sm font-medium">{user?.name || 'User'}</span>
+                {getRoleDisplay(user?.role || '') && (
+                  <span className="text-xs text-muted-foreground">{getRoleDisplay(user?.role || '')}</span>
+                )}
               </div>
               <ChevronDown className="w-4 h-4 text-muted-foreground hidden lg:block" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel>My Account</DropdownMenuLabel>
+            <DropdownMenuLabel>
+              <div className="flex flex-col">
+                <span>{user?.name}</span>
+                <span className="text-xs font-normal text-muted-foreground">{user?.email}</span>
+              </div>
+            </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem>Profile Settings</DropdownMenuItem>
             <DropdownMenuItem>Notification Preferences</DropdownMenuItem>
             <DropdownMenuItem>Activity Log</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive">Sign Out</DropdownMenuItem>
+            <DropdownMenuItem className="text-destructive" onClick={handleLogout}>
+              <LogOut className="w-4 h-4 mr-2" />
+              Sign Out
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

@@ -1,5 +1,9 @@
-import { useState } from "react";
-import { Search, Plus, MoreVertical, Mail, Phone, Shield, Edit, Trash2 } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Search, Plus, MoreVertical, Mail, Phone, Shield, Trash2, Eye, EyeOff } from "lucide-react";
+import { mockUsers as authUsers } from "@/lib/auth";
+import { userService } from "@/lib/database";
+import { activityLogger } from "@/lib/activityLogger";
+import { useAuth } from "@/contexts/AuthContext";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +18,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -41,15 +44,10 @@ interface User {
   lastActive: string;
 }
 
-const mockUsers: User[] = [
-  { id: "USR-001", name: "Dr. Anand Sharma", email: "anand.sharma@cwc.gov.in", phone: "+91 98765 43210", role: "admin", region: "National", status: "active", lastActive: "Just now" },
-  { id: "USR-002", name: "Priya Mehta", email: "priya.mehta@cwc.gov.in", phone: "+91 98765 43211", role: "supervisor", region: "North Zone", status: "active", lastActive: "5 min ago" },
-  { id: "USR-003", name: "Rajesh Kumar", email: "rajesh.kumar@cwc.gov.in", phone: "+91 98765 43212", role: "analyst", region: "Delhi NCR", status: "active", lastActive: "1 hour ago" },
-  { id: "USR-004", name: "Sunita Devi", email: "sunita.devi@cwc.gov.in", phone: "+91 98765 43213", role: "operator", region: "Yamuna Basin", status: "active", lastActive: "2 hours ago" },
-  { id: "USR-005", name: "Mohammed Ali", email: "mohammed.ali@cwc.gov.in", phone: "+91 98765 43214", role: "supervisor", region: "South Zone", status: "active", lastActive: "3 hours ago" },
-  { id: "USR-006", name: "Lakshmi Narayanan", email: "lakshmi.n@cwc.gov.in", phone: "+91 98765 43215", role: "analyst", region: "Cauvery Basin", status: "inactive", lastActive: "2 days ago" },
-  { id: "USR-007", name: "Amit Patel", email: "amit.patel@cwc.gov.in", phone: "+91 98765 43216", role: "operator", region: "West Zone", status: "active", lastActive: "30 min ago" },
-  { id: "USR-008", name: "Kavita Singh", email: "kavita.singh@cwc.gov.in", phone: "+91 98765 43217", role: "analyst", region: "East Zone", status: "active", lastActive: "45 min ago" },
+const fallbackUsers: User[] = [
+  { id: "USR-001", name: "Admin", email: "admin@cwc.gov.in", phone: "+91 98765 43210", role: "admin", region: "National", status: "active", lastActive: "Just now" },
+  { id: "USR-002", name: "Supervisor", email: "supervisor@cwc.gov.in", phone: "+91 98765 43211", role: "supervisor", region: "North Zone", status: "active", lastActive: "5 min ago" },
+  { id: "USR-003", name: "Analyst", email: "analyst@cwc.gov.in", phone: "+91 98765 43212", role: "analyst", region: "Delhi NCR", status: "active", lastActive: "1 hour ago" },
 ];
 
 const roleColors: Record<User["role"], string> = {
@@ -60,16 +58,198 @@ const roleColors: Record<User["role"], string> = {
 };
 
 export default function Users() {
+  const { user: currentUser } = useAuth();
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
+  const [users, setUsers] = useState<User[]>(fallbackUsers);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [useDatabase, setUseDatabase] = useState(true);
+  
+  // Form state
+  const [newUser, setNewUser] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    password: "",
+    confirmPassword: "",
+    role: "" as User["role"] | "",
+    region: "",
+  });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const filteredUsers = mockUsers.filter((user) => {
+  const loadUsers = async () => {
+    setIsLoading(true);
+    try {
+      const dbUsers = await userService.getAll();
+      const mapped: User[] = dbUsers.map((u, index) => ({
+        id: `USR-${String(index + 1).padStart(3, '0')}`,
+        name: u.name,
+        email: u.email,
+        phone: u.phone || "+91 98765 432" + String(10 + index),
+        role: u.role as User["role"],
+        region: u.region || "National",
+        status: "active" as const,
+        lastActive: "Recently",
+      }));
+      setUsers(mapped.length > 0 ? mapped : fallbackUsers);
+    } catch (error) {
+      console.log('Failed to load users from database:', error);
+      setUseDatabase(false);
+    }
+    setIsLoading(false);
+  };
+
+  useEffect(() => {
+    loadUsers();
+  }, []);
+
+  const filteredUsers = users.filter((user) => {
     const matchesSearch =
       user.name.toLowerCase().includes(search.toLowerCase()) ||
       user.email.toLowerCase().includes(search.toLowerCase());
     const matchesRole = roleFilter === "all" || user.role === roleFilter;
     return matchesSearch && matchesRole;
   });
+
+  // Validation functions
+  const validateEmail = (email: string) => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
+  };
+
+  const validatePhone = (phone: string) => {
+    const digitsOnly = phone.replace(/\D/g, '');
+    return digitsOnly.length === 10;
+  };
+
+  const validatePassword = (password: string) => {
+    const hasUppercase = /[A-Z]/.test(password);
+    const hasLowercase = /[a-z]/.test(password);
+    const hasMinLength = password.length >= 6;
+    return { hasUppercase, hasLowercase, hasMinLength, isValid: hasUppercase && hasLowercase && hasMinLength };
+  };
+
+  const handleCreateUser = async () => {
+    const newErrors: Record<string, string> = {};
+
+    if (!newUser.name) newErrors.name = "Name is required";
+    if (!newUser.email) {
+      newErrors.email = "Email is required";
+    } else if (!validateEmail(newUser.email)) {
+      newErrors.email = "Please enter a valid email address";
+    }
+    if (!newUser.phone) {
+      newErrors.phone = "Phone is required";
+    } else if (!validatePhone(newUser.phone)) {
+      newErrors.phone = "Phone number must be exactly 10 digits";
+    }
+    if (!newUser.password) {
+      newErrors.password = "Password is required";
+    } else {
+      const pwdValidation = validatePassword(newUser.password);
+      if (!pwdValidation.hasMinLength) {
+        newErrors.password = "Password must be at least 6 characters";
+      } else if (!pwdValidation.hasUppercase) {
+        newErrors.password = "Password must contain at least one uppercase letter";
+      } else if (!pwdValidation.hasLowercase) {
+        newErrors.password = "Password must contain at least one lowercase letter";
+      }
+    }
+    if (!newUser.confirmPassword) {
+      newErrors.confirmPassword = "Please confirm your password";
+    } else if (newUser.password !== newUser.confirmPassword) {
+      newErrors.confirmPassword = "Passwords do not match";
+    }
+    if (!newUser.role) newErrors.role = "Role is required";
+    if (!newUser.region) newErrors.region = "Region is required";
+
+    setErrors(newErrors);
+
+    if (Object.keys(newErrors).length > 0) {
+      return;
+    }
+
+    try {
+      if (useDatabase) {
+        const created = await userService.create({
+          username: newUser.email,
+          password_hash: newUser.password,
+          role: newUser.role as 'admin' | 'supervisor' | 'analyst' | 'field_personnel',
+          name: newUser.name,
+          email: newUser.email,
+          phone: newUser.phone,
+          region: newUser.region,
+        });
+        
+        // Log activity
+        if (currentUser) {
+          await activityLogger.logCreate('users', created.id,
+            { id: currentUser.id, name: currentUser.name, role: currentUser.role },
+            { newUserName: newUser.name, newUserRole: newUser.role, newUserEmail: newUser.email }
+          );
+        }
+        
+        await loadUsers();
+      } else {
+        // Fallback to local state
+        const user: User = {
+          id: `USR-${String(users.length + 1).padStart(3, '0')}`,
+          name: newUser.name,
+          email: newUser.email,
+          phone: newUser.phone,
+          role: newUser.role as User["role"],
+          region: newUser.region,
+          status: "active",
+          lastActive: "Just now",
+        };
+        setUsers([...users, user]);
+      }
+
+      // Also add to local auth for immediate login capability
+      const authUser = {
+        id: String(authUsers.length + 1),
+        username: newUser.email,
+        password: newUser.password,
+        role: newUser.role === 'supervisor' ? 'supervisor' as const : 'analyst' as const,
+        name: newUser.name,
+        email: newUser.email,
+      };
+      authUsers.push(authUser);
+      
+      alert(`User created successfully!\n\nLogin Credentials:\nEmail: ${newUser.email}\nPassword: ${newUser.password}\n\nPlease save these credentials securely.`);
+      
+      setIsDialogOpen(false);
+      setNewUser({ name: "", email: "", phone: "", password: "", confirmPassword: "", role: "", region: "" });
+      setErrors({});
+    } catch (error) {
+      console.error('Failed to create user:', error);
+      alert('Failed to create user. Please try again.');
+    }
+  };
+
+  const handleDeleteUser = async (userId: string, email: string) => {
+    if (!confirm('Are you sure you want to delete this user?')) return;
+    
+    try {
+      if (useDatabase) {
+        // Find the actual database ID
+        const dbUsers = await userService.getAll();
+        const dbUser = dbUsers.find(u => u.email === email);
+        if (dbUser) {
+          await userService.delete(dbUser.id);
+          await loadUsers();
+        }
+      } else {
+        setUsers(users.filter(u => u.id !== userId));
+      }
+    } catch (error) {
+      console.error('Failed to delete user:', error);
+      setUsers(users.filter(u => u.id !== userId));
+    }
+  };
 
   return (
     <DashboardLayout>
@@ -82,7 +262,7 @@ export default function Users() {
               Manage system users and their access permissions
             </p>
           </div>
-          <Dialog>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
               <Button className="gap-2">
                 <Plus className="w-4 h-4" />
@@ -99,51 +279,134 @@ export default function Users() {
               <div className="grid gap-4 py-4">
                 <div className="grid gap-2">
                   <Label htmlFor="name">Full Name</Label>
-                  <Input id="name" placeholder="Enter full name" />
+                  <Input 
+                    id="name" 
+                    placeholder="Enter full name" 
+                    value={newUser.name}
+                    onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
+                    className={errors.name ? "border-red-500" : ""}
+                  />
+                  {errors.name && <p className="text-xs text-red-500">{errors.name}</p>}
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="email">Email</Label>
-                  <Input id="email" type="email" placeholder="user@cwc.gov.in" />
+                  <Input 
+                    id="email" 
+                    type="email" 
+                    placeholder="user@cwc.gov.in" 
+                    value={newUser.email}
+                    onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+                    className={errors.email ? "border-red-500" : ""}
+                  />
+                  {errors.email && <p className="text-xs text-red-500">{errors.email}</p>}
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="phone">Phone</Label>
-                  <Input id="phone" placeholder="+91 XXXXX XXXXX" />
+                  <Input 
+                    id="phone" 
+                    placeholder="10 digit phone number" 
+                    value={newUser.phone}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/\D/g, '').slice(0, 10);
+                      setNewUser({ ...newUser, phone: value });
+                    }}
+                    className={errors.phone ? "border-red-500" : ""}
+                    maxLength={10}
+                  />
+                  {errors.phone && <p className="text-xs text-red-500">{errors.phone}</p>}
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="password">Password</Label>
+                  <div className="relative">
+                    <Input 
+                      id="password" 
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Min 6 chars, 1 uppercase, 1 lowercase" 
+                      value={newUser.password}
+                      onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                      className={cn("pr-10", errors.password ? "border-red-500" : "")}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-0 top-0 h-full px-3 hover:bg-transparent"
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4 text-muted-foreground" />
+                      ) : (
+                        <Eye className="h-4 w-4 text-muted-foreground" />
+                      )}
+                    </Button>
+                  </div>
+                  {errors.password ? (
+                    <p className="text-xs text-red-500">{errors.password}</p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Min 6 characters, 1 uppercase, 1 lowercase</p>
+                  )}
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="confirmPassword">Confirm Password</Label>
+                  <div className="relative">
+                    <Input 
+                      id="confirmPassword" 
+                      type={showConfirmPassword ? "text" : "password"}
+                      placeholder="Re-enter password" 
+                      value={newUser.confirmPassword}
+                      onChange={(e) => setNewUser({ ...newUser, confirmPassword: e.target.value })}
+                      className={cn("pr-10", errors.confirmPassword ? "border-red-500" : "")}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-0 top-0 h-full px-3 hover:bg-transparent"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff className="h-4 w-4 text-muted-foreground" />
+                      ) : (
+                        <Eye className="h-4 w-4 text-muted-foreground" />
+                      )}
+                    </Button>
+                  </div>
+                  {errors.confirmPassword && <p className="text-xs text-red-500">{errors.confirmPassword}</p>}
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="grid gap-2">
                     <Label>Role</Label>
-                    <Select>
+                    <Select value={newUser.role} onValueChange={(value) => setNewUser({ ...newUser, role: value as User["role"] })}>
                       <SelectTrigger>
                         <SelectValue placeholder="Select role" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="admin">Administrator</SelectItem>
                         <SelectItem value="supervisor">Supervisor</SelectItem>
                         <SelectItem value="analyst">Analyst</SelectItem>
-                        <SelectItem value="operator">Operator</SelectItem>
                       </SelectContent>
                     </Select>
+                    <p className="text-xs text-muted-foreground">Only Supervisor and Analyst roles can be created</p>
                   </div>
                   <div className="grid gap-2">
                     <Label>Region</Label>
-                    <Select>
+                    <Select value={newUser.region} onValueChange={(value) => setNewUser({ ...newUser, region: value })}>
                       <SelectTrigger>
                         <SelectValue placeholder="Select region" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="national">National</SelectItem>
-                        <SelectItem value="north">North Zone</SelectItem>
-                        <SelectItem value="south">South Zone</SelectItem>
-                        <SelectItem value="east">East Zone</SelectItem>
-                        <SelectItem value="west">West Zone</SelectItem>
+                        <SelectItem value="National">National</SelectItem>
+                        <SelectItem value="North Zone">North Zone</SelectItem>
+                        <SelectItem value="South Zone">South Zone</SelectItem>
+                        <SelectItem value="East Zone">East Zone</SelectItem>
+                        <SelectItem value="West Zone">West Zone</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                 </div>
               </div>
               <DialogFooter>
-                <Button variant="outline">Cancel</Button>
-                <Button>Create User</Button>
+                <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
+                <Button onClick={handleCreateUser}>Create User</Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
@@ -247,16 +510,10 @@ export default function Users() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem className="gap-2">
-                            <Edit className="w-4 h-4" />
-                            Edit User
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="gap-2">
-                            <Shield className="w-4 h-4" />
-                            Change Role
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem className="gap-2 text-destructive">
+                          <DropdownMenuItem 
+                            className="gap-2 text-destructive"
+                            onClick={() => handleDeleteUser(user.id, user.email)}
+                          >
                             <Trash2 className="w-4 h-4" />
                             Delete User
                           </DropdownMenuItem>

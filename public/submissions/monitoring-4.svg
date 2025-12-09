@@ -1,0 +1,49 @@
+<svg width="400" height="300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky4" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#FFA500;stop-opacity:0.4" />
+      <stop offset="100%" style="stop-color:#FFE5CC;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="water4" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#E8A838;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#B8860B;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Sky -->
+  <rect width="400" height="300" fill="url(#sky4)"/>
+  
+  <!-- Sun with haze -->
+  <circle cx="80" cy="60" r="35" fill="#FF8C00" opacity="0.6"/>
+  
+  <!-- Sediment-heavy water -->
+  <ellipse cx="200" cy="220" rx="185" ry="75" fill="url(#water4)"/>
+  
+  <!-- Sediment patterns -->
+  <path d="M 40 210 Q 150 200 260 215 Q 340 205 380 220" stroke="#8B6914" stroke-width="3" fill="none" opacity="0.6"/>
+  <path d="M 30 230 Q 140 220 250 235 Q 330 225 370 240" stroke="#8B6914" stroke-width="3" fill="none" opacity="0.6"/>
+  
+  <!-- Monitoring equipment -->
+  <rect x="185" y="190" width="6" height="50" fill="#333"/>
+  <rect x="175" y="185" width="26" height="10" fill="#FFA500" rx="2"/>
+  
+  <!-- Sensor array -->
+  <rect x="180" y="210" width="16" height="12" fill="#555" rx="1"/>
+  <circle cx="188" cy="216" r="2" fill="#FFA500"/>
+  
+  <!-- Warning triangle -->
+  <polygon points="200,140 220,170 180,170" fill="#FFA500" stroke="#333" stroke-width="2"/>
+  <text x="195" y="165" font-family="Arial" font-size="18" fill="#333" font-weight="bold">!</text>
+  
+  <!-- Measurement scale -->
+  <rect x="350" y="180" width="30" height="80" fill="rgba(255,255,255,0.8)" stroke="#333" stroke-width="2" rx="3"/>
+  <line x1="350" y1="200" x2="365" y2="200" stroke="#333" stroke-width="1"/>
+  <line x1="350" y1="220" x2="365" y2="220" stroke="#333" stroke-width="1"/>
+  <line x1="350" y1="240" x2="365" y2="240" stroke="#333" stroke-width="1"/>
+  <text x="368" y="223" font-family="Arial" font-size="8" fill="#333">50m</text>
+  
+  <!-- Text overlay -->
+  <rect x="10" y="260" width="240" height="30" fill="rgba(184,134,11,0.8)" rx="4"/>
+  <text x="20" y="278" font-family="Arial" font-size="12" fill="white" font-weight="bold">Narmada - High Sediment</text>
+  <text x="20" y="288" font-family="Arial" font-size="10" fill="#FFE5CC">Level: 12.8m | Turbidity Warning</text>
+</svg>

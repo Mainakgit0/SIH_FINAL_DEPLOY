@@ -1,0 +1,41 @@
+<svg width="400" height="300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#87CEEB;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#E0F6FF;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="water1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#4A90E2;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#2E5C8A;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Sky -->
+  <rect width="400" height="300" fill="url(#sky1)"/>
+  
+  <!-- Sun -->
+  <circle cx="350" cy="50" r="30" fill="#FFD700" opacity="0.9"/>
+  
+  <!-- Mountains/Hills -->
+  <path d="M 0 150 Q 100 100 200 150 Q 300 100 400 150 L 400 300 L 0 300 Z" fill="#8B7355" opacity="0.6"/>
+  
+  <!-- Water -->
+  <ellipse cx="200" cy="220" rx="180" ry="70" fill="url(#water1)"/>
+  
+  <!-- Water reflection lines -->
+  <path d="M 50 200 Q 200 195 350 205" stroke="#1E4D7B" stroke-width="2" fill="none" opacity="0.5"/>
+  <path d="M 60 215 Q 200 210 340 220" stroke="#1E4D7B" stroke-width="2" fill="none" opacity="0.5"/>
+  
+  <!-- Monitoring pole -->
+  <rect x="190" y="180" width="4" height="60" fill="#333"/>
+  <rect x="180" y="175" width="24" height="8" fill="#FF6B6B" rx="2"/>
+  
+  <!-- Sensor box -->
+  <rect x="185" y="200" width="14" height="10" fill="#4A4A4A" rx="1"/>
+  <circle cx="192" cy="205" r="2" fill="#00FF00"/>
+  
+  <!-- Text overlay -->
+  <rect x="10" y="260" width="180" height="30" fill="rgba(0,0,0,0.7)" rx="4"/>
+  <text x="20" y="278" font-family="Arial" font-size="12" fill="white" font-weight="bold">Ganga River - Normal</text>
+  <text x="20" y="288" font-family="Arial" font-size="10" fill="#90EE90">Level: 45.2m | Status: OK</text>
+</svg>

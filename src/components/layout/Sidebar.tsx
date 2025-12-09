@@ -10,28 +10,39 @@ import {
   ChevronLeft,
   ChevronRight,
   Database,
+  ClipboardList,
+  ScrollText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 
 const navigation = [
-  { name: "Dashboard", href: "/", icon: LayoutDashboard },
+  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "canViewDashboard" as const },
   { name: "Sites", href: "/sites", icon: MapPin },
   { name: "Alerts", href: "/alerts", icon: AlertTriangle, badge: 12 },
-  { name: "Reports", href: "/reports", icon: FileText },
-  { name: "Submissions", href: "/submissions", icon: Upload, badge: 5 },
+  { name: "Reports", href: "/reports", icon: FileText, permission: "canViewReports" as const },
+  { name: "Submissions", href: "/submissions", icon: Upload, badge: 5, permission: "canSubmitData" as const },
+  { name: "Allocation", href: "/allocation", icon: ClipboardList, permission: "canAllocate" as const },
 ];
 
 const adminNavigation = [
-  { name: "User Management", href: "/admin/users", icon: Users },
-  { name: "Site Configuration", href: "/admin/sites", icon: Database },
-  { name: "System Settings", href: "/admin/settings", icon: Settings },
+  { name: "User Management", href: "/admin/users", icon: Users, permission: "canManageUsers" as const },
+  { name: "Site Configuration", href: "/admin/sites", icon: Database, permission: "canManageUsers" as const },
+  { name: "Activity Log", href: "/admin/activity-log", icon: ScrollText, permission: "canViewActivityLog" as const },
+  { name: "System Settings", href: "/admin/settings", icon: Settings, permission: "canManageUsers" as const },
 ];
 
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
+  const { permissions } = useAuth();
+
+  const hasPermission = (permission?: keyof NonNullable<typeof permissions>) => {
+    if (!permission) return true;
+    return permissions?.[permission] ?? false;
+  };
 
   return (
     <aside
@@ -61,7 +72,7 @@ export function Sidebar() {
             {collapsed ? "•••" : "Monitoring"}
           </span>
         </div>
-        {navigation.map((item) => {
+        {navigation.filter(item => hasPermission(item.permission)).map((item) => {
           const isActive = location.pathname === item.href;
           return (
             <NavLink
@@ -96,30 +107,34 @@ export function Sidebar() {
         })}
 
         {/* Admin Section */}
-        <div className={cn("px-3 mt-8 mb-4", collapsed && "px-0 text-center")}>
-          <span className="text-xs font-semibold text-sidebar-foreground/60 uppercase tracking-wider">
-            {collapsed ? "•••" : "Administration"}
-          </span>
-        </div>
-        {adminNavigation.map((item) => {
-          const isActive = location.pathname === item.href;
-          return (
-            <NavLink
-              key={item.name}
-              to={item.href}
-              className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
-                isActive
-                  ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                  : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                collapsed && "justify-center px-2"
-              )}
-            >
-              <item.icon className="w-5 h-5 flex-shrink-0" />
-              {!collapsed && <span>{item.name}</span>}
-            </NavLink>
-          );
-        })}
+        {adminNavigation.some(item => hasPermission(item.permission)) && (
+          <>
+            <div className={cn("px-3 mt-8 mb-4", collapsed && "px-0 text-center")}>
+              <span className="text-xs font-semibold text-sidebar-foreground/60 uppercase tracking-wider">
+                {collapsed ? "•••" : "Administration"}
+              </span>
+            </div>
+            {adminNavigation.filter(item => hasPermission(item.permission)).map((item) => {
+              const isActive = location.pathname === item.href;
+              return (
+                <NavLink
+                  key={item.name}
+                  to={item.href}
+                  className={cn(
+                    "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
+                    isActive
+                      ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                      : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                    collapsed && "justify-center px-2"
+                  )}
+                >
+                  <item.icon className="w-5 h-5 flex-shrink-0" />
+                  {!collapsed && <span>{item.name}</span>}
+                </NavLink>
+              );
+            })}
+          </>
+        )}
       </nav>
 
       {/* Footer */}

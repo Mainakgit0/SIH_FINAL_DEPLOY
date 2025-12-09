@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Calendar, Download, Filter, FileText, ChevronDown, Search } from "lucide-react";
+import { Calendar, Download, Filter, FileText, Search, BarChart3, PieChart } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,8 +12,24 @@ import {
 } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import {
+  BarChart,
+  Bar,
+  LineChart,
+  Line,
+  PieChart as RechartsPieChart,
+  Pie,
+  Cell,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+} from "recharts";
 
 interface ReportRow {
   id: string;
@@ -58,22 +74,265 @@ export default function Reports() {
     return matchesSearch && matchesStatus && matchesSource;
   });
 
+  // Export to CSV function
+  const exportToCSV = () => {
+    // CSV headers
+    const headers = ['Site ID', 'Site Name', 'River', 'State', 'Date', 'Time', 'Level (m)', 'Status', 'Source'];
+    
+    // Convert data to CSV rows
+    const csvRows = [
+      headers.join(','),
+      ...filteredReports.map(report => [
+        report.siteId,
+        `"${report.siteName}"`, // Wrap in quotes to handle commas in names
+        report.river,
+        report.state,
+        report.date,
+        report.time,
+        report.level.toFixed(2),
+        report.status,
+        report.source
+      ].join(','))
+    ];
+    
+    // Create CSV content
+    const csvContent = csvRows.join('\n');
+    
+    // Create blob and download
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    
+    link.setAttribute('href', url);
+    link.setAttribute('download', `water-monitoring-report-${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Prepare data for charts
+  
+  // Line Chart Data - Water Level Trend Over Time
+  const trendData = mockReports
+    .sort((a, b) => a.time.localeCompare(b.time))
+    .map(report => ({
+      time: report.time,
+      level: report.level,
+      site: report.siteName.split(' ')[0]
+    }));
+
+  // Bar Chart Data - Average Water Levels by River
+  const riverData = mockReports.reduce((acc, report) => {
+    const existing = acc.find(item => item.river === report.river);
+    if (existing) {
+      existing.avgLevel = (existing.avgLevel * existing.count + report.level) / (existing.count + 1);
+      existing.count += 1;
+    } else {
+      acc.push({ river: report.river, avgLevel: report.level, count: 1 });
+    }
+    return acc;
+  }, [] as { river: string; avgLevel: number; count: number }[]);
+
+  // Pie Chart Data - Status Distribution
+  const statusData = [
+    { name: 'Normal', value: mockReports.filter(r => r.status === 'normal').length, color: 'hsl(var(--status-normal))' },
+    { name: 'Warning', value: mockReports.filter(r => r.status === 'warning').length, color: 'hsl(var(--status-warning))' },
+    { name: 'Critical', value: mockReports.filter(r => r.status === 'critical').length, color: 'hsl(var(--status-critical))' },
+  ];
+
+  // Donut Chart Data - Data Source Distribution
+  const sourceData = [
+    { name: 'Sensor', value: mockReports.filter(r => r.source === 'sensor').length, color: '#3b82f6' },
+    { name: 'Manual', value: mockReports.filter(r => r.source === 'manual').length, color: '#8b5cf6' },
+    { name: 'Public', value: mockReports.filter(r => r.source === 'public').length, color: '#10b981' },
+  ];
+
   return (
     <DashboardLayout>
       <div className="p-6 space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Reports</h1>
+            <h1 className="text-2xl font-bold text-foreground">Reports & Analytics</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Generate and export historical water level data
+              Data visualization and historical water level reports
             </p>
           </div>
-          <Button className="gap-2">
+          <Button className="gap-2" onClick={exportToCSV}>
             <Download className="w-4 h-4" />
             Export to CSV
           </Button>
         </div>
+
+        {/* Tabs for Data View and Visualizations */}
+        <Tabs defaultValue="visualizations" className="w-full">
+          <TabsList className="grid w-full max-w-md grid-cols-2">
+            <TabsTrigger value="visualizations" className="gap-2">
+              <BarChart3 className="w-4 h-4" />
+              Data Visualizations
+            </TabsTrigger>
+            <TabsTrigger value="table" className="gap-2">
+              <FileText className="w-4 h-4" />
+              Data Table
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Visualizations Tab */}
+          <TabsContent value="visualizations" className="space-y-6 mt-6">
+            {/* Charts Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              
+              {/* Line Chart - Water Level Trend Over Time */}
+              <div className="data-card p-6">
+                <div className="flex items-center gap-2 mb-4">
+                  <svg className="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+                  </svg>
+                  <h3 className="font-semibold text-lg">Water Level Trend Over Time</h3>
+                </div>
+                <ResponsiveContainer width="100%" height={300}>
+                  <LineChart data={trendData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis 
+                      dataKey="time" 
+                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+                      angle={-45}
+                      textAnchor="end"
+                      height={80}
+                    />
+                    <YAxis 
+                      tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                      label={{ value: 'Water Level (m)', angle: -90, position: 'insideLeft' }}
+                    />
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: 'hsl(var(--card))',
+                        border: '1px solid hsl(var(--border))',
+                        borderRadius: '8px'
+                      }}
+                      formatter={(value: number) => [`${value.toFixed(2)} m`, 'Level']}
+                    />
+                    <Legend />
+                    <Line 
+                      type="monotone" 
+                      dataKey="level" 
+                      stroke="hsl(var(--primary))" 
+                      strokeWidth={2}
+                      dot={{ fill: 'hsl(var(--primary))', r: 4 }}
+                      activeDot={{ r: 6 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+
+              {/* Bar Chart - Average Water Levels by River */}
+              <div className="data-card p-6">
+                <div className="flex items-center gap-2 mb-4">
+                  <BarChart3 className="w-5 h-5 text-primary" />
+                  <h3 className="font-semibold text-lg">Average Water Levels by River</h3>
+                </div>
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={riverData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis 
+                      dataKey="river" 
+                      tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                      angle={-45}
+                      textAnchor="end"
+                      height={80}
+                    />
+                    <YAxis 
+                      tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                      label={{ value: 'Water Level (m)', angle: -90, position: 'insideLeft' }}
+                    />
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: 'hsl(var(--card))',
+                        border: '1px solid hsl(var(--border))',
+                        borderRadius: '8px'
+                      }}
+                      formatter={(value: number) => [`${value.toFixed(2)} m`, 'Avg Level']}
+                    />
+                    <Bar dataKey="avgLevel" fill="hsl(var(--primary))" radius={[8, 8, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+
+              {/* Pie Chart - Status Distribution */}
+              <div className="data-card p-6">
+                <div className="flex items-center gap-2 mb-4">
+                  <PieChart className="w-5 h-5 text-primary" />
+                  <h3 className="font-semibold text-lg">Status Distribution</h3>
+                </div>
+                <ResponsiveContainer width="100%" height={300}>
+                  <RechartsPieChart>
+                    <Pie
+                      data={statusData}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+                      outerRadius={100}
+                      fill="#8884d8"
+                      dataKey="value"
+                    >
+                      {statusData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: 'hsl(var(--card))',
+                        border: '1px solid hsl(var(--border))',
+                        borderRadius: '8px'
+                      }}
+                    />
+                    <Legend />
+                  </RechartsPieChart>
+                </ResponsiveContainer>
+              </div>
+
+              {/* Donut Chart - Data Source Distribution */}
+              <div className="data-card p-6">
+                <div className="flex items-center gap-2 mb-4">
+                  <PieChart className="w-5 h-5 text-primary" />
+                  <h3 className="font-semibold text-lg">Data Source Distribution (Donut)</h3>
+                </div>
+                <ResponsiveContainer width="100%" height={300}>
+                  <RechartsPieChart>
+                    <Pie
+                      data={sourceData}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+                      innerRadius={60}
+                      outerRadius={100}
+                      fill="#8884d8"
+                      dataKey="value"
+                    >
+                      {sourceData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: 'hsl(var(--card))',
+                        border: '1px solid hsl(var(--border))',
+                        borderRadius: '8px'
+                      }}
+                    />
+                    <Legend />
+                  </RechartsPieChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* Table Tab */}
+          <TabsContent value="table" className="space-y-6 mt-6">
 
         {/* Filters */}
         <div className="data-card p-4 space-y-4">
@@ -225,16 +484,18 @@ export default function Reports() {
           </div>
         </div>
 
-        {/* Pagination */}
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            Page 1 of 10
-          </p>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled>Previous</Button>
-            <Button variant="outline" size="sm">Next</Button>
-          </div>
-        </div>
+            {/* Pagination */}
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-muted-foreground">
+                Page 1 of 10
+              </p>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" disabled>Previous</Button>
+                <Button variant="outline" size="sm">Next</Button>
+              </div>
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
     </DashboardLayout>
   );

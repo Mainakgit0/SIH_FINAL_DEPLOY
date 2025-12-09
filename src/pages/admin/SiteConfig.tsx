@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { Search, Plus, MoreVertical, MapPin, Edit, Trash2, Settings, Save } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Search, Plus, MoreVertical, Edit, Trash2, Settings, Save } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LocationPicker } from "@/components/LocationPicker";
 import {
   Select,
   SelectContent,
@@ -28,6 +29,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { siteService } from "@/lib/database";
+import { activityLogger } from "@/lib/activityLogger";
+import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 
 interface SiteConfig {
@@ -40,26 +44,149 @@ interface SiteConfig {
   lng: number;
   warningLevel: number;
   dangerLevel: number;
-  sensorType: string;
-  dataFrequency: number;
-  operator: string;
   status: "active" | "maintenance" | "offline";
 }
 
-const mockSiteConfigs: SiteConfig[] = [
-  { id: "DEL-001", name: "Delhi Railway Bridge", river: "Yamuna", state: "Delhi", district: "Central Delhi", lat: 28.6566, lng: 77.2215, warningLevel: 204.5, dangerLevel: 206.0, sensorType: "Ultrasonic", dataFrequency: 15, operator: "CWPRS", status: "active" },
-  { id: "VAR-001", name: "Varanasi", river: "Ganga", state: "Uttar Pradesh", district: "Varanasi", lat: 25.3176, lng: 82.9739, warningLevel: 65.0, dangerLevel: 67.0, sensorType: "Pressure", dataFrequency: 15, operator: "NIC", status: "active" },
-  { id: "GUW-001", name: "Guwahati", river: "Brahmaputra", state: "Assam", district: "Kamrup", lat: 26.1445, lng: 91.7362, warningLevel: 52.0, dangerLevel: 55.0, sensorType: "Ultrasonic", dataFrequency: 10, operator: "IMD", status: "maintenance" },
-  { id: "CUT-001", name: "Cuttack", river: "Mahanadi", state: "Odisha", district: "Cuttack", lat: 20.4625, lng: 85.8830, warningLevel: 25.5, dangerLevel: 26.95, sensorType: "Radar", dataFrequency: 15, operator: "CWPRS", status: "active" },
-  { id: "VIJ-001", name: "Vijayawada", river: "Krishna", state: "Andhra Pradesh", district: "Krishna", lat: 16.5062, lng: 80.6480, warningLevel: 17.0, dangerLevel: 20.0, sensorType: "Ultrasonic", dataFrequency: 30, operator: "IMD", status: "offline" },
+const fallbackSites: SiteConfig[] = [
+  { id: "DEL-001", name: "Delhi Railway Bridge", river: "Yamuna", state: "Delhi", district: "Central Delhi", lat: 28.6566, lng: 77.2215, warningLevel: 204.5, dangerLevel: 206.0, status: "active" },
+  { id: "VAR-001", name: "Varanasi", river: "Ganga", state: "Uttar Pradesh", district: "Varanasi", lat: 25.3176, lng: 82.9739, warningLevel: 65.0, dangerLevel: 67.0, status: "active" },
+  { id: "GUW-001", name: "Guwahati", river: "Brahmaputra", state: "Assam", district: "Kamrup", lat: 26.1445, lng: 91.7362, warningLevel: 52.0, dangerLevel: 55.0, status: "maintenance" },
+  { id: "CUT-001", name: "Cuttack", river: "Mahanadi", state: "Odisha", district: "Cuttack", lat: 20.4625, lng: 85.8830, warningLevel: 25.5, dangerLevel: 26.95, status: "active" },
+  { id: "VIJ-001", name: "Vijayawada", river: "Krishna", state: "Andhra Pradesh", district: "Krishna", lat: 16.5062, lng: 80.6480, warningLevel: 17.0, dangerLevel: 20.0, status: "offline" },
 ];
 
 export default function SiteConfig() {
+  const { user } = useAuth();
+  const [sites, setSites] = useState<SiteConfig[]>(fallbackSites);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedSite, setSelectedSite] = useState<SiteConfig | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [useDatabase, setUseDatabase] = useState(true);
+  const [newSite, setNewSite] = useState({
+    id: "", name: "", river: "", state: "", district: "",
+    lat: "", lng: "", warningLevel: "", dangerLevel: ""
+  });
 
-  const filteredSites = mockSiteConfigs.filter((site) => {
+  const loadSites = async () => {
+    try {
+      const dbSites = await siteService.getAll();
+      if (dbSites.length > 0) {
+        const mapped: SiteConfig[] = dbSites.map(s => ({
+          id: s.site_id,
+          name: s.name,
+          river: s.river,
+          state: s.state,
+          district: s.district,
+          lat: s.lat,
+          lng: s.lng,
+          warningLevel: s.warning_level,
+          dangerLevel: s.danger_level,
+          status: s.status as SiteConfig["status"],
+        }));
+        setSites(mapped);
+      }
+    } catch (error) {
+      console.log('Using fallback sites:', error);
+      setUseDatabase(false);
+    }
+  };
+
+  useEffect(() => {
+    loadSites();
+  }, []);
+
+  const handleCreateSite = async () => {
+    if (!newSite.id || !newSite.name || !newSite.river) {
+      alert("Please fill in required fields");
+      return;
+    }
+
+    try {
+      if (useDatabase) {
+        await siteService.create({
+          site_id: newSite.id,
+          name: newSite.name,
+          river: newSite.river,
+          district: newSite.district || 'Unknown',
+          state: newSite.state || 'Unknown',
+          lat: parseFloat(newSite.lat) || 0,
+          lng: parseFloat(newSite.lng) || 0,
+          warning_level: parseFloat(newSite.warningLevel) || 0,
+          danger_level: parseFloat(newSite.dangerLevel) || 0,
+          status: 'active',
+        });
+        
+        // Log site creation
+        if (user) {
+          await activityLogger.logCreate('sites', newSite.id, {
+            id: user.id,
+            name: user.name,
+            role: user.role
+          }, {
+            site_name: newSite.name,
+            river: newSite.river,
+            state: newSite.state,
+            district: newSite.district
+          });
+        }
+        
+        await loadSites();
+      } else {
+        const site: SiteConfig = {
+          id: newSite.id,
+          name: newSite.name,
+          river: newSite.river,
+          state: newSite.state,
+          district: newSite.district,
+          lat: parseFloat(newSite.lat) || 0,
+          lng: parseFloat(newSite.lng) || 0,
+          warningLevel: parseFloat(newSite.warningLevel) || 0,
+          dangerLevel: parseFloat(newSite.dangerLevel) || 0,
+          status: "active",
+        };
+        setSites([...sites, site]);
+      }
+      
+      setIsDialogOpen(false);
+      setNewSite({ id: "", name: "", river: "", state: "", district: "", lat: "", lng: "", warningLevel: "", dangerLevel: "" });
+    } catch (error) {
+      console.error('Failed to create site:', error);
+      alert('Failed to create site');
+    }
+  };
+
+  const handleDeleteSite = async (siteId: string) => {
+    if (!confirm('Are you sure you want to delete this site?')) return;
+    
+    const siteToDelete = sites.find(s => s.id === siteId);
+    
+    try {
+      if (useDatabase) {
+        await siteService.delete(siteId);
+        
+        // Log site deletion
+        if (user && siteToDelete) {
+          await activityLogger.logDelete('sites', siteId, {
+            id: user.id,
+            name: user.name,
+            role: user.role
+          }, {
+            site_name: siteToDelete.name,
+            river: siteToDelete.river
+          });
+        }
+        
+        await loadSites();
+      } else {
+        setSites(sites.filter(s => s.id !== siteId));
+      }
+    } catch (error) {
+      console.error('Failed to delete site:', error);
+      setSites(sites.filter(s => s.id !== siteId));
+    }
+  };
+
+  const filteredSites = sites.filter((site) => {
     const matchesSearch =
       site.name.toLowerCase().includes(search.toLowerCase()) ||
       site.id.toLowerCase().includes(search.toLowerCase());
@@ -78,7 +205,7 @@ export default function SiteConfig() {
               Manage monitoring station settings and thresholds
             </p>
           </div>
-          <Dialog>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
               <Button className="gap-2">
                 <Plus className="w-4 h-4" />
@@ -102,114 +229,84 @@ export default function SiteConfig() {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
                       <Label>Site ID</Label>
-                      <Input placeholder="e.g., DEL-002" />
+                      <Input 
+                        placeholder="e.g., DEL-002" 
+                        value={newSite.id}
+                        onChange={(e) => setNewSite({ ...newSite, id: e.target.value })}
+                      />
                     </div>
                     <div className="grid gap-2">
                       <Label>Site Name</Label>
-                      <Input placeholder="e.g., Old Delhi Bridge" />
+                      <Input 
+                        placeholder="e.g., Old Delhi Bridge" 
+                        value={newSite.name}
+                        onChange={(e) => setNewSite({ ...newSite, name: e.target.value })}
+                      />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
                       <Label>River</Label>
-                      <Input placeholder="e.g., Yamuna" />
+                      <Input 
+                        placeholder="e.g., Yamuna" 
+                        value={newSite.river}
+                        onChange={(e) => setNewSite({ ...newSite, river: e.target.value })}
+                      />
                     </div>
                     <div className="grid gap-2">
                       <Label>State</Label>
-                      <Select>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select state" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="delhi">Delhi</SelectItem>
-                          <SelectItem value="up">Uttar Pradesh</SelectItem>
-                          <SelectItem value="bihar">Bihar</SelectItem>
-                          <SelectItem value="wb">West Bengal</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <Input 
+                        placeholder="e.g., Delhi" 
+                        value={newSite.state}
+                        onChange={(e) => setNewSite({ ...newSite, state: e.target.value })}
+                      />
                     </div>
                   </div>
                   <div className="grid gap-2">
                     <Label>District</Label>
-                    <Input placeholder="Enter district name" />
+                    <Input 
+                      placeholder="Enter district name" 
+                      value={newSite.district}
+                      onChange={(e) => setNewSite({ ...newSite, district: e.target.value })}
+                    />
                   </div>
                 </TabsContent>
-                <TabsContent value="location" className="space-y-4 mt-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="grid gap-2">
-                      <Label>Latitude</Label>
-                      <Input type="number" step="0.0001" placeholder="e.g., 28.6566" />
-                    </div>
-                    <div className="grid gap-2">
-                      <Label>Longitude</Label>
-                      <Input type="number" step="0.0001" placeholder="e.g., 77.2215" />
-                    </div>
-                  </div>
-                  <div className="aspect-video bg-surface-sunken rounded-lg flex items-center justify-center">
-                    <MapPin className="w-8 h-8 text-muted-foreground/50" />
-                  </div>
+                <TabsContent value="location" className="mt-4">
+                  <LocationPicker
+                    lat={newSite.lat}
+                    lng={newSite.lng}
+                    onLatChange={(lat) => setNewSite({ ...newSite, lat })}
+                    onLngChange={(lng) => setNewSite({ ...newSite, lng })}
+                  />
                 </TabsContent>
                 <TabsContent value="thresholds" className="space-y-4 mt-4">
                   <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
                       <Label>Warning Level (m)</Label>
-                      <Input type="number" step="0.1" placeholder="e.g., 204.5" />
+                      <Input 
+                        type="number" 
+                        step="0.1" 
+                        placeholder="e.g., 204.5" 
+                        value={newSite.warningLevel}
+                        onChange={(e) => setNewSite({ ...newSite, warningLevel: e.target.value })}
+                      />
                     </div>
                     <div className="grid gap-2">
                       <Label>Danger Level (m)</Label>
-                      <Input type="number" step="0.1" placeholder="e.g., 206.0" />
+                      <Input 
+                        type="number" 
+                        step="0.1" 
+                        placeholder="e.g., 206.0" 
+                        value={newSite.dangerLevel}
+                        onChange={(e) => setNewSite({ ...newSite, dangerLevel: e.target.value })}
+                      />
                     </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="grid gap-2">
-                      <Label>Sensor Type</Label>
-                      <Select>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select type" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="ultrasonic">Ultrasonic</SelectItem>
-                          <SelectItem value="pressure">Pressure</SelectItem>
-                          <SelectItem value="radar">Radar</SelectItem>
-                          <SelectItem value="manual">Manual Gauge</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid gap-2">
-                      <Label>Data Frequency (min)</Label>
-                      <Select>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select interval" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="5">5 minutes</SelectItem>
-                          <SelectItem value="10">10 minutes</SelectItem>
-                          <SelectItem value="15">15 minutes</SelectItem>
-                          <SelectItem value="30">30 minutes</SelectItem>
-                          <SelectItem value="60">60 minutes</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label>Operating Organization</Label>
-                    <Select>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select operator" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="cwprs">CWPRS</SelectItem>
-                        <SelectItem value="nic">NIC</SelectItem>
-                        <SelectItem value="imd">IMD</SelectItem>
-                        <SelectItem value="state">State Agency</SelectItem>
-                      </SelectContent>
-                    </Select>
                   </div>
                 </TabsContent>
               </Tabs>
               <DialogFooter className="mt-6">
-                <Button variant="outline">Cancel</Button>
-                <Button className="gap-2">
+                <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
+                <Button className="gap-2" onClick={handleCreateSite}>
                   <Save className="w-4 h-4" />
                   Save Site
                 </Button>
@@ -254,7 +351,6 @@ export default function SiteConfig() {
                   <th>Location</th>
                   <th>Coordinates</th>
                   <th>Thresholds (m)</th>
-                  <th>Sensor</th>
                   <th className="text-center">Status</th>
                   <th className="text-right">Actions</th>
                 </tr>
@@ -275,7 +371,7 @@ export default function SiteConfig() {
                     <td>
                       <div className="text-sm">
                         <p>{site.river}</p>
-                        <p className="text-xs text-muted-foreground">{site.district}, {site.state}</p>
+                        <p className="text-xs text-muted-foreground">{site.district}</p>
                       </div>
                     </td>
                     <td className="font-mono text-xs">
@@ -286,12 +382,6 @@ export default function SiteConfig() {
                       <div className="text-sm space-y-1">
                         <p><span className="text-status-warning">⚠</span> {site.warningLevel}</p>
                         <p><span className="text-status-critical">🔴</span> {site.dangerLevel}</p>
-                      </div>
-                    </td>
-                    <td>
-                      <div className="text-sm">
-                        <p>{site.sensorType}</p>
-                        <p className="text-xs text-muted-foreground">{site.dataFrequency} min</p>
                       </div>
                     </td>
                     <td className="text-center">
@@ -320,7 +410,10 @@ export default function SiteConfig() {
                             Sensor Settings
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem className="gap-2 text-destructive">
+                          <DropdownMenuItem 
+                            className="gap-2 text-destructive"
+                            onClick={() => handleDeleteSite(site.id)}
+                          >
                             <Trash2 className="w-4 h-4" />
                             Delete Site
                           </DropdownMenuItem>

@@ -1,0 +1,49 @@
+<svg width="400" height="300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky3" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#90EE90;stop-opacity:0.5" />
+      <stop offset="100%" style="stop-color:#E8F5E9;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="water3" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#2E8B57;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#1C5738;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Sky -->
+  <rect width="400" height="300" fill="url(#sky3)"/>
+  
+  <!-- Trees -->
+  <rect x="20" y="120" width="15" height="80" fill="#654321"/>
+  <ellipse cx="27" cy="110" rx="25" ry="35" fill="#228B22"/>
+  
+  <rect x="350" y="130" width="15" height="70" fill="#654321"/>
+  <ellipse cx="357" cy="120" rx="25" ry="35" fill="#228B22"/>
+  
+  <!-- Water -->
+  <ellipse cx="200" cy="210" rx="170" ry="75" fill="url(#water3)"/>
+  
+  <!-- Calm water reflection -->
+  <path d="M 60 200 Q 200 195 340 205" stroke="#0F3D26" stroke-width="2" fill="none" opacity="0.4"/>
+  
+  <!-- Bridge -->
+  <rect x="100" y="180" width="200" height="8" fill="#8B7355" rx="2"/>
+  <rect x="110" y="188" width="4" height="30" fill="#654321"/>
+  <rect x="190" y="188" width="4" height="30" fill="#654321"/>
+  <rect x="270" y="188" width="4" height="30" fill="#654321"/>
+  
+  <!-- Monitoring station on bridge -->
+  <rect x="185" y="165" width="20" height="15" fill="#4A90E2" rx="2"/>
+  <rect x="190" y="168" width="4" height="3" fill="#FFF"/>
+  <rect x="196" y="168" width="4" height="3" fill="#FFF"/>
+  <circle cx="195" cy="175" r="2" fill="#00FF00"/>
+  
+  <!-- Birds -->
+  <path d="M 280 80 Q 285 75 290 80" stroke="#333" stroke-width="2" fill="none"/>
+  <path d="M 290 80 Q 295 75 300 80" stroke="#333" stroke-width="2" fill="none"/>
+  
+  <!-- Text overlay -->
+  <rect x="10" y="260" width="220" height="30" fill="rgba(0,100,0,0.7)" rx="4"/>
+  <text x="20" y="278" font-family="Arial" font-size="12" fill="white" font-weight="bold">Brahmaputra - Healthy</text>
+  <text x="20" y="288" font-family="Arial" font-size="10" fill="#90EE90">Level: 48.9m | Vegetation Good</text>
+</svg>
